@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Потік Order Flow</title>
+<meta name="claude:search" content="An order-flow trading platform for futures and crypto: candlestick, footprint, heatmap, DOM and TPO windows side by side on a dark screen. Draw levels, read volume profiles and big trades, and place orders from a terminal panel, like a TradingView or ATAS-style workstation.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -167,6 +168,48 @@ button{background:none;border:0;cursor:pointer}
 .term .tmo span:first-child{width:44px;flex:0 0 44px}
 .term .tmo button{margin-left:auto;width:24px;height:22px;border:0;background:none;color:#9a9aa2;cursor:pointer;font-size:15px}.term .tmo button:hover{color:#fff}
 .term .tmo0{color:#64646b;font-size:11.5px;padding:4px 0}
+/* 08.12: Simulator | Quantower, account, LIVE, confirmation */
+.term .tmmode{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#0c0c0e;border:1px solid #2a2a2f;border-radius:6px;padding:2px;flex:0 0 auto}
+.term .tmmode button{display:flex;align-items:center;justify-content:center;gap:7px;height:28px;border:0;border-radius:4px;background:none;color:#9a9aa2;cursor:pointer;font-weight:500}
+.term .tmmode button:hover{color:#d2d2d7}
+.term .tmmode button[aria-pressed="true"]{background:#1e1e22;color:#fff;box-shadow:0 0 0 1px #2a2a2f inset}
+.term .tmdot{width:7px;height:7px;border-radius:50%;background:#64646b;flex:0 0 7px}
+.term .tmdot.sim{background:#9a9aa2}
+.term.live .tmdot.qt{background:#f7a21b}.term.lvok .tmdot.qt{background:#22ab94;box-shadow:0 0 0 3px rgba(34,171,148,.18)}
+.term .tmaccr{display:flex;align-items:center;gap:10px;font-size:11px;color:#9a9aa2;margin-top:-3px}.term .tmaccr[hidden]{display:none}
+.term .tmaccr .tmaccsel{flex:1 1 auto;max-width:none;height:28px}
+.term .tmbadge.on{background:#f23645;color:#fff;animation:tmpulse 2.4s ease-in-out infinite}
+.term .tmbadge.off{background:#2a2a2f;color:#9a9aa2}
+@keyframes tmpulse{0%,100%{box-shadow:0 0 0 0 rgba(242,54,69,.45)}50%{box-shadow:0 0 0 4px rgba(242,54,69,0)}}
+.term .tmaccsel{height:24px;max-width:200px;min-width:0;background:#0c0c0e;border:1px solid #2a2a2f;border-radius:4px;color:#d2d2d7;font:inherit;font-size:12px;padding:0 4px}
+.term .tmaccsel:focus{outline:0;border-color:#64646b}
+.term .tmbal{font-weight:600;color:#fff}
+.term .tmwarn{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:9px 10px;border-radius:5px;background:color-mix(in srgb,#f7a21b 9%,#111113);border:1px solid color-mix(in srgb,#f7a21b 35%,#111113);color:#f1d7a8;font-size:11.5px;line-height:1.45}
+.term .tmwarn[hidden]{display:none}
+.term .tmwarn button{height:24px;padding:0 10px;border:1px solid color-mix(in srgb,#f7a21b 45%,#111113);border-radius:4px;background:none;color:#f7c66b;cursor:pointer;font-size:11.5px}
+.term .tmwarn button:hover{background:color-mix(in srgb,#f7a21b 14%,#111113)}.term .tmwarn button[hidden]{display:none}
+.term.live{box-shadow:inset 0 2px 0 #f7a21b}.term.lvok{box-shadow:inset 0 2px 0 #f23645}
+.term .tmgo.blocked{filter:saturate(.25) brightness(.7);cursor:not-allowed}
+.term .tmstat{min-height:0;font-size:11.5px;margin-top:-4px;color:#9a9aa2;transition:opacity .2s}
+.term .tmstat:empty{display:none}
+.term .tmstat.good{color:#2ee6a6}.term .tmstat.bad{color:#ff7b8f}.term .tmstat.wait{color:#9a9aa2}
+.term .tmcfm{display:flex;align-items:center;gap:7px;margin-top:auto;padding-top:8px;border-top:1px solid #222226;font-size:11.5px;color:#9a9aa2;cursor:pointer}
+.term .tmcfm[hidden]{display:none}.term .tmcfm input{accent-color:#b0b0b8;margin:0;width:14px;height:14px}
+.lvcf{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(2px);font-family:var(--f-ui,Inter,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+.lvcard{width:min(380px,calc(100vw - 32px));background:#111113;border:1px solid #2a2a2f;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.6);color:#d2d2d7;font-size:13px;overflow:hidden;animation:lvin .14s ease-out}
+@keyframes lvin{from{transform:translateY(6px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.lvhd{display:flex;align-items:center;gap:9px;padding:13px 16px;border-bottom:1px solid #222226;font-weight:600;color:#fff}
+.lvlive{font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:2px 6px;border-radius:3px;background:#f23645;color:#fff}
+.lvrows{padding:8px 16px}
+.lvr{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid #1b1b1f}.lvr:last-child{border-bottom:0}
+.lvr>span:first-child{color:#9a9aa2}.lvr>span:last-child{text-align:right}
+.lvdim{color:#64646b}.lvb{color:color-mix(in srgb,var(--tb) 70%,#fff)}.lvs{color:color-mix(in srgb,var(--ts) 70%,#fff)}.lvtp{color:#2ee6a6;margin-left:6px}.lvsl{color:#ff9f6b;margin-left:6px}
+.lvask{display:flex;align-items:center;gap:7px;padding:4px 16px 12px;color:#9a9aa2;font-size:11.5px;cursor:pointer}.lvask input{accent-color:#b0b0b8;margin:0}
+.lvbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:12px 16px 16px;border-top:1px solid #222226}
+.lvbtns button{height:38px;border-radius:6px;border:1px solid #2a2a2f;background:#1e1e22;color:#d2d2d7;font:inherit;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.lvbtns button:hover{filter:brightness(1.15)}
+.lvbtns .lvyes{border:0;color:#fff;font-weight:600}.lvbtns .lvyes.buy{background:color-mix(in srgb,var(--tb) 80%,#000)}.lvbtns .lvyes.sell{background:color-mix(in srgb,var(--ts) 82%,#000)}
+.lvbtns kbd{font:inherit;font-size:10.5px;opacity:.6;border:1px solid currentColor;border-radius:3px;padding:0 4px}
 .actabs{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:2px;padding:8px 0;background:var(--bg);border-bottom:1px solid var(--q251e2c,#251e2c)}
 .actabs button{padding:4px 10px;border-radius:5px;color:var(--muted);font-size:12px}
 .actabs button:hover{color:var(--text)}
@@ -1287,6 +1330,7 @@ function brkChanged(){BRK.ver++; allDirty()}
 function retire(o){const i=BRK.orders.indexOf(o); if(i>=0) BRK.orders.splice(i,1); BRK.hist.push(o); if(BRK.hist.length>300) BRK.hist.shift()}
 // o: {side, type 'MKT'|'LMT'|'STP', px (ticks), qty, role 'entry'|'exit'|'tp'|'sl', atm (index), brk (bracket id), custom {stop,target}}
 function placeOrder(spec){
+  if(LV.mode==='qt') return livePlace(spec);   // 08.12: real orders through PotikBridge
   const o={id:BRK.nid++,filled:0,status:'working',t:sim.t,queue:0,avgFill:0,role:'entry',atm:0,...spec};
   o.qty=Math.max(1,Math.round(o.qty)); BRK.orders.push(o);
   const mkt=s=>s>0?bestAsk()+ACC.slip:bestBid()-ACC.slip;
@@ -1358,20 +1402,22 @@ function bracketOnExit(o,k){
 function cancelBracketOrders(){for(const o of BRK.orders.slice()) if(o.role==='tp'||o.role==='sl') cancelOrder(o.id,true); BRK.brk=[]}
 // breakeven and trailing stops follow the trade price
 function bracketManage(px){
+  if(LV.mode==='qt') return;
   for(const b of BRK.brk){
     const st=b.stop; if(!st||st.status!=='working') continue; const s=b.side, fav=(px-b.ref)*s;
     if(b.be&&!b.beDone&&fav>=b.be){b.beDone=true; const np=b.ref+s*b.beOff; if((np-st.px)*s>0){st.px=np; if(BRK.on) toast(`Stop moved to breakeven ${fP(np)}`,'info'); brkChanged()}}
     if(b.trail){const np=px-s*b.trail; if((np-st.px)*s>0){st.px=np; BRK.ver++}}
   }
 }
-function cancelOrder(id,quiet){const o=BRK.orders.find(x=>x.id===id); if(!o) return; o.status='cancelled'; retire(o); if(!quiet) brkChanged()}
-function cancelAll(){for(const o of BRK.orders.slice()) cancelOrder(o.id,true); BRK.brk=[]; brkChanged()}
-function flatten(){cancelAll(); if(BRK.q) placeOrder({side:-Math.sign(BRK.q),type:'MKT',qty:Math.abs(BRK.q),role:'exit'})}
-function reverse(){const q=BRK.q; if(!q) return; flatten(); placeOrder({side:-Math.sign(q),type:'MKT',qty:Math.abs(q),role:'entry',atm:+ACC.atm})}
+function cancelOrder(id,quiet){if(LV.mode==='qt'){liveCancel(id); return} const o=BRK.orders.find(x=>x.id===id); if(!o) return; o.status='cancelled'; retire(o); if(!quiet) brkChanged()}
+function cancelAll(){if(LV.mode==='qt'){liveAct('cancel_all'); return} for(const o of BRK.orders.slice()) cancelOrder(o.id,true); BRK.brk=[]; brkChanged()}
+function flatten(){if(LV.mode==='qt'){liveAct('flatten'); return} cancelAll(); if(BRK.q) placeOrder({side:-Math.sign(BRK.q),type:'MKT',qty:Math.abs(BRK.q),role:'exit'})}
+function reverse(){if(LV.mode==='qt'){if(BRK.q) liveAct('reverse'); else toast(lvT('There is no position to reverse','Немає позиції, щоб розвернути'),'info'); return} const q=BRK.q; if(!q) return; flatten(); placeOrder({side:-Math.sign(q),type:'MKT',qty:Math.abs(q),role:'entry',atm:+ACC.atm})}
 function mktOrder(side){return placeOrder({side,type:'MKT',qty:ACC.qty,role:'entry',atm:+ACC.atm})}
 // a click at a price: limit when the price is on the passive side, stop when it is beyond the market
 function priceOrder(side,px){return placeOrder({side,type:side>0?(px<bestAsk()?'LMT':'STP'):(px>bestBid()?'LMT':'STP'),px,qty:ACC.qty,role:'entry',atm:+ACC.atm})}
 function modifyOrder(id,px){
+  if(LV.mode==='qt'){liveModify(id,px); return}
   const o=BRK.orders.find(x=>x.id===id); if(!o||o.px===px) return; o.px=px;
   if(o.type==='LMT'){if(o.side>0?px>=bestAsk():px<=bestBid()){fillOrder(o,o.qty-o.filled,o.side>0?bestAsk():bestBid(),sim.t); return} o.queue=bkSize(px)}
   if(o.type==='STP'&&(o.side>0?D.last>=px:D.last<=px)){fillOrder(o,o.qty-o.filled,o.side>0?bestAsk()+ACC.slip:bestBid()-ACC.slip,sim.t); return}
@@ -1379,6 +1425,7 @@ function modifyOrder(id,px){
 }
 // every market trade: excursions of the open position, then fills of working orders
 function brkOnTrade(t,side,size,px){
+  if(LV.mode==='qt') return;   // real orders are filled by the exchange, not here
   if(BRK.round&&BRK.q){const e=(px-BRK.avg)*Math.sign(BRK.q); if(e>BRK.round.mfe)BRK.round.mfe=e; if(e<BRK.round.mae)BRK.round.mae=e}
   if(!BRK.orders.length) return;
   for(const o of BRK.orders.slice()){
@@ -1422,6 +1469,155 @@ function alertTick(){
   alPrev=px;
 }
 function addAlert(spec){if(spec.kind==='price'&&!spec.sym) spec={...spec,sym:DCFG.sym}; ALERTS.push({id:Date.now()+''+Math.floor(Math.random()*1e4),on:true,repeat:false,fired:0,...spec}); saveAlerts(); brkChanged()}
+
+/* ---------- 08.12: live trading through PotikBridge (Quantower) ----------
+   LV.mode 'sim' (Potik's simulator) | 'qt' (real orders through Quantower). In 'qt' Potik opens its own socket to PotikBridge
+   ({type:'trading'}); BRK.orders / BRK.q / BRK.avg then mirror the chosen Quantower account for this instrument, and every order action
+   (placeOrder, cancelOrder, cancelAll, flatten, reverse, modifyOrder) goes to the bridge instead of the simulator. In 'qt' nothing ever
+   falls back to the simulator: when the bridge is not there, an order is refused with a message. Orders are confirmed in a dialog
+   (LV.confirm, on by default). The bridge itself refuses everything unless «Allow trading from Potik» is on, and caps contracts per order. */
+const LV={mode:'sim',acc:null,confirm:true,ws:null,st:'off',state:null,snap:null,rid:1,pend:new Map(),ids:new Map(),objs:new Map(),nid:1e6,
+  timer:null,msg:'',res:null,sim:null,fills:[],pnl:0,bal:null,cur:'USD',ver:0};
+try{const o=JSON.parse(localStorage.getItem('potik.live.v1')||'null')||{}; if(o.mode==='qt') LV.mode='qt'; if(o.acc) LV.acc=o.acc; if(o.confirm===false) LV.confirm=false}catch(e){}
+const saveLive=()=>{try{localStorage.setItem('potik.live.v1',JSON.stringify({mode:LV.mode,acc:LV.acc,confirm:LV.confirm}))}catch(e){}};
+const liveMode=()=>LV.mode==='qt';
+const lvU=()=>typeof LANG!=='undefined'&&LANG==='uk';
+const lvT=(en,uk)=>lvU()?uk:en;
+const lvAccs=()=>(LV.state&&LV.state.accounts)||[];
+const lvAcc=()=>lvAccs().find(a=>a.id===LV.acc)||null;
+// why an order cannot go to Quantower right now (null = it can)
+function lvBlock(){
+  if(DCFG.src!=='qt') return lvT('The chart shows another data source. Trading through Quantower needs Data → Quantower.','Графік показує інше джерело даних. Для торгівлі через Quantower обери Дані → Quantower.');
+  if(IN_CLAUDE) return lvT('This copy of Potik cannot reach Quantower. Open Potik on the site.','Ця копія Потоку не бачить Quantower. Відкрий Потік на сайті.');
+  if(LV.st!=='up') return lvT('PotikBridge is not answering. In Quantower: Strategies manager → PotikBridge → Run.','PotikBridge не відповідає. У Quantower: Strategies manager → PotikBridge → Run.');
+  const s=LV.state; if(!s) return lvT('Waiting for PotikBridge…','Чекаю на PotikBridge…');
+  if(!s.enabled) return lvT('Trading is off in PotikBridge. In Quantower open PotikBridge settings, turn on «Allow trading from Potik» and press Run.','Торгівля вимкнена в PotikBridge. У Quantower відкрий налаштування PotikBridge, увімкни «Allow trading from Potik» і натисни Run.');
+  if(s.up===false) return lvT(`The connection ${s.conn||''} is not up in Quantower.`,`Підключення ${s.conn||''} у Quantower не активне.`);
+  if(!lvAcc()) return lvAccs().length?lvT('Pick the account in the terminal.','Обери рахунок у терміналі.'):lvT('Quantower has no account for this connection.','У Quantower немає рахунку для цього підключення.');
+  return null;
+}
+function setLiveMode(m){
+  m=m==='qt'?'qt':'sim'; if(m===LV.mode) return;
+  if(m==='qt'){LV.sim={orders:BRK.orders,q:BRK.q,avg:BRK.avg,brk:BRK.brk,round:BRK.round,fills:BRK.fills}; BRK.orders=[]; BRK.q=0; BRK.avg=0; BRK.brk=[]; BRK.round=null; BRK.fills=LV.fills}
+  else{lvClose(); if(LV.sim){Object.assign(BRK,LV.sim); LV.sim=null} else{BRK.orders=[]; BRK.q=0; BRK.avg=0; BRK.brk=[]} LV.objs.clear()}
+  LV.mode=m; saveLive(); if(m==='qt') lvConnect(); brkChanged(); termDirty&&termDirty();
+}
+function lvClose(){clearTimeout(LV.timer); LV.timer=null; const w=LV.ws; LV.ws=null; if(w){w.onclose=null; try{w.close()}catch(e){}} LV.st='off'}
+function lvConnect(){
+  if(!liveMode()||LV.ws) return;
+  if(IN_CLAUDE||DCFG.src!=='qt'){LV.st='off'; brkChanged(); return}
+  let w; try{w=new WebSocket(QT_URL())}catch(e){LV.st='down'; lvRetry(); return}
+  LV.ws=w; LV.st='connecting'; brkChanged();
+  w.onopen=()=>{LV.st='up'; w.send(JSON.stringify({type:'trading',symbol:DCFG.sym})); brkChanged(); termDirty()};
+  w.onmessage=e=>{let x; try{x=JSON.parse(e.data)}catch(_){return} lvMsg(x)};
+  w.onclose=()=>{if(LV.ws!==w) return; LV.ws=null; LV.st='down'; LV.state=null; for(const [,p] of LV.pend) p.done&&p.done(false); LV.pend.clear(); brkChanged(); termDirty(); lvRetry()};
+  w.onerror=()=>{};
+}
+function lvRetry(){clearTimeout(LV.timer); if(liveMode()) LV.timer=setTimeout(()=>{LV.timer=null; lvConnect()},3000)}
+function lvMsg(x){
+  if(x.type==='tstate'){
+    LV.state=x; const a=x.accounts||[];
+    if(!a.some(q=>q.id===LV.acc)){LV.acc=a.length===1?a[0].id:null; saveLive()}   // one account: take it; several: the user picks
+    lvSync(); termDirty(); return;
+  }
+  if(x.type==='tsnap'){LV.snap=x; lvSync(); return}
+  if(x.type==='tres'){
+    const p=LV.pend.get(x.rid); LV.pend.delete(x.rid);
+    LV.res={ok:!!x.ok,msg:x.ok?(p&&p.okMsg)||lvT('Sent','Відправлено'):(x.msg||lvT('Refused','Відхилено')),t:Date.now()};
+    if(!x.ok){toast(lvT('Quantower refused: ','Quantower відхилив: ')+(x.msg||''),'sell'); beep(300,.2)}
+    if(p&&p.done) p.done(!!x.ok); termDirty(); return;
+  }
+  if(x.type==='fill'){
+    if(x.acc!==LV.acc) return;
+    const px=Math.round(x.price/TICK), t=Math.max(0,sim.t-Math.max(0,(Date.now()-(+x.t||Date.now()))/1000));
+    LV.fills.push({t,side:x.side,qty:x.qty,px,id:0,type:'',role:'',pnl:x.pnl||0,comm:0}); if(LV.fills.length>500) LV.fills.shift();
+    toast(`${x.side>0?lvT('Bought','Куплено'):lvT('Sold','Продано')} ${x.qty} @ ${fP(px)} · Quantower`,x.side>0?'buy':'sell'); beep(x.side>0?660:520);
+    brkChanged(); return;
+  }
+}
+// bridge snapshot → BRK (objects are kept, so a line being dragged keeps its place)
+function lvSync(){
+  const s=LV.snap; if(!liveMode()) return;
+  const acc=LV.acc, now=Date.now(), seen=[];
+  if(s&&acc) for(const x of s.orders||[]){
+    if(x.acc!==acc||x.px==null) continue;
+    let id=LV.ids.get(x.id); if(id==null){id=LV.nid++; LV.ids.set(x.id,id)}
+    let o=LV.objs.get(id); if(!o){o={id,bid:x.id,filled:0,status:'working',t:sim.t,queue:0,avgFill:0,atm:0,live:true}; LV.objs.set(id,o)}
+    const hold=o._hold&&o._hold>now;
+    o.side=x.side; o.type=x.ot==='MKT'?'MKT':x.ot==='STP'?'STP':'LMT'; o.qty=Math.max(1,Math.round(x.qty||1)); o.role=x.role||'entry';
+    if(o._drag==null&&!hold) o.px=Math.round(x.px/TICK);
+    if(o.role==='entry'&&!hold){const st=x.sl!=null?Math.round(x.sl/TICK):null, tg=x.tp!=null?Math.round(x.tp/TICK):null; o.custom=st!=null||tg!=null?{stop:st,target:tg}:null}
+    seen.push(o);
+  }
+  const keep=new Set(seen.map(o=>o.id)); for(const id of [...LV.objs.keys()]) if(!keep.has(id)) LV.objs.delete(id);
+  BRK.orders=seen;
+  let q=0, cost=0, pnl=0;
+  if(s&&acc) for(const p of s.positions||[]){if(p.acc!==acc) continue; q+=p.side*p.qty; cost+=(p.open||0)*p.qty; pnl+=p.pnl||0}
+  const n=Math.abs(q); BRK.q=Math.round(q); BRK.avg=n?cost/n/TICK:0; LV.pnl=pnl;
+  const a=s&&(s.accounts||[]).find(z=>z.id===acc), a0=lvAcc(); LV.bal=a&&a.bal!=null?a.bal:a0?a0.bal:null; LV.cur=(a0&&a0.cur)||'USD';
+  LV.ver++; brkChanged();
+}
+function lvSend(o,okMsg,done){
+  if(!LV.ws||LV.st!=='up'){toast(lvBlock()||lvT('PotikBridge is not answering','PotikBridge не відповідає'),'sell'); done&&done(false); return false}
+  const rid='r'+(LV.rid++); o.rid=rid; LV.pend.set(rid,{okMsg,done}); LV.ws.send(JSON.stringify(o)); LV.res={ok:null,msg:lvT('Sending to Quantower…','Відправляю в Quantower…'),t:Date.now()}; termDirty(); return true;
+}
+const lvPx=t=>+(t*TICK).toFixed(10);
+// an entry from anywhere in Potik (terminal, chart, DOM click, hotkeys) as a Quantower order. ATM brackets become SL / TP (first target only).
+function livePlace(spec){
+  const why=lvBlock(); if(why){toast(why,'sell'); beep(300,.2); return null}
+  const side=spec.side>0?1:-1, type=spec.type||'MKT', q=Math.max(1,Math.round(spec.qty||1));
+  const ref=type==='MKT'?(side>0?bestAsk():bestBid()):spec.px;
+  let stop=null, target=null;
+  if(spec.custom){stop=spec.custom.stop??null; target=spec.custom.target??null}
+  else if(spec.role!=='exit'&&+spec.atm>0){const A=ATMS[+spec.atm]; if(A){if(+A.stop>0) stop=ref-side*A.stop; if(+A.t1>0) target=ref+side*A.t1}}
+  const mx=LV.state&&LV.state.maxQty; if(mx&&q>mx){toast(lvT(`PotikBridge allows up to ${mx} contracts per order`,`PotikBridge дозволяє до ${mx} контрактів на ордер`),'sell'); return null}
+  const a=lvAcc(), msg={type:'place',account:a.id,symbol:DCFG.sym,side:side>0?'B':'S',otype:type,qty:q,...(type!=='MKT'?{price:lvPx(spec.px)}:{}),...(stop!=null?{sl:lvPx(stop)}:{}),...(target!=null?{tp:lvPx(target)}:{})};
+  const go=()=>lvSend(msg,lvT('Order accepted by Quantower','Quantower прийняв ордер'),spec.onDone);
+  if(LV.confirm) lvConfirm({side,type,q,px:type==='MKT'?null:spec.px,ref,stop,target,acc:a},go); else go();
+  return null;
+}
+function liveCancel(id){const o=BRK.orders.find(x=>x.id===id); if(!o) return; lvSend({type:'cancel',id:o.bid},lvT('Order cancelled','Ордер скасовано'))}
+function liveAct(kind){
+  const a=lvAcc(); if(!a){toast(lvBlock()||'','sell'); return}
+  const ok={cancel_all:lvT('Orders cancelled','Ордери скасовано'),flatten:lvT('Position closed','Позицію закрито'),reverse:lvT('Position reversed','Позицію розвернуто')}[kind];
+  const run=()=>lvSend({type:kind,account:a.id,symbol:DCFG.sym},ok);
+  if(LV.confirm&&kind==='reverse'&&BRK.q) lvConfirm({rev:true,q:Math.abs(BRK.q),side:-Math.sign(BRK.q),acc:a},run); else run();
+}
+function liveModify(id,px){
+  const o=BRK.orders.find(x=>x.id===id); if(!o) return;
+  o.px=px; o._hold=Date.now()+2500;
+  const m={type:'modify',id:o.bid,price:lvPx(px)};
+  if(o.role==='entry'&&o.custom){m.sl=o.custom.stop!=null?lvPx(o.custom.stop):null; m.tp=o.custom.target!=null?lvPx(o.custom.target):null}
+  lvSend(m,lvT('Order moved','Ордер переміщено')); brkChanged();
+}
+// TP / SL of a working entry order were dragged out, moved or removed on the chart
+function liveExits(id){
+  const o=BRK.orders.find(x=>x.id===id); if(!o) return; const c=o.custom||{};
+  o._hold=Date.now()+2500;
+  lvSend({type:'modify',id:o.bid,sl:c.stop!=null?lvPx(c.stop):null,tp:c.target!=null?lvPx(c.target):null},lvT('Exits updated','Виходи оновлено'));
+}
+// the confirmation card (Enter = send, Esc = cancel); «don't ask again» turns LV.confirm off (back on in the terminal)
+function lvConfirm(o,go){
+  document.querySelector('.lvcf')?.remove();
+  const U=lvU(), usd=v=>(v<0?'−':'+')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD';
+  const sideW=o.side>0?(U?'Купити':'Buy'):(U?'Продати':'Sell'), typW=o.rev?(U?'розворот за ринком':'reverse at market'):o.type==='MKT'?(U?'за ринком':'market'):o.type==='LMT'?(U?'ліміт':'limit'):(U?'стоп':'stop');
+  const rows=[[U?'Рахунок':'Account',`${esc(o.acc.name||o.acc.id)} <span class="lvdim">· ${esc((LV.state&&LV.state.conn)||'Quantower')}</span>`],
+    [U?'Інструмент':'Instrument',esc((LV.state&&LV.state.symbol)||TAB_SYM||SYM)],
+    [U?'Ордер':'Order',`<b class="${o.side>0?'lvb':'lvs'}">${sideW} ${o.q}</b> · ${typW}${o.px!=null?' @ '+fP(o.px):''}`]];
+  if(o.target!=null) rows.push([U?'Тейк-профіт':'Take profit',`${fP(o.target)} <span class="lvtp">${usd(Math.abs(o.target-o.ref)*usdTick()*o.q)}</span>`]);
+  if(o.stop!=null) rows.push([U?'Стоп-лос':'Stop loss',`${fP(o.stop)} <span class="lvsl">${usd(-Math.abs(o.ref-o.stop)*usdTick()*o.q)}</span>`]);
+  const d=el_('div','lvcf'); d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true');
+  d.innerHTML=`<div class="lvcard"><div class="lvhd"><span class="lvlive">LIVE</span>${U?'Справжній ордер у Quantower':'Real order in Quantower'}</div>
+<div class="lvrows">${rows.map(r=>`<div class="lvr"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>
+<label class="lvask"><input type="checkbox"> ${U?'Більше не питати (увімкнути знову — у терміналі)':'Don’t ask again (turn back on in the terminal)'}</label>
+<div class="lvbtns"><button type="button" class="lvno">${U?'Скасувати':'Cancel'} <kbd>Esc</kbd></button><button type="button" class="lvyes ${o.side>0?'buy':'sell'}">${sideW} ${o.q} <kbd>Enter</kbd></button></div></div>`;
+  d.style.setProperty('--tb',CLR.buy||'#1e90fc'); d.style.setProperty('--ts',CLR.sell||'#da3431');
+  const close=ok=>{document.removeEventListener('keydown',key,true); d.remove(); if(ok){if(d.querySelector('.lvask input').checked){LV.confirm=false; saveLive(); termDirty()} go()}};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault(); e.stopPropagation(); close(false)} else if(e.key==='Enter'){e.preventDefault(); e.stopPropagation(); close(true)}};
+  d.addEventListener('pointerdown',e=>{if(e.target===d) close(false); e.stopPropagation()});
+  d.querySelector('.lvno').onclick=()=>close(false); d.querySelector('.lvyes').onclick=()=>close(true);
+  document.addEventListener('keydown',key,true); document.body.appendChild(d); d.querySelector('.lvyes').focus();
+}
 
 // live: trade by trade
 function simStep(h){
@@ -5119,6 +5315,10 @@ function termDirty(){for(const P of panes) if(P.S.view==='term') P._tmF=true}
 function termSend(){
   const s=TERM.side, px=dPx(), q=Math.max(1,ACC.qty|0);
   const custom=TERM.tpOn||TERM.slOn?{stop:TERM.slOn?dSl():null,target:TERM.tpOn?dTp():null}:null;
+  if(liveMode()){   // 08.12: a real order; the draft goes away only once Quantower took it
+    placeOrder({side:s,type:TERM.type,px:TERM.type==='MKT'?undefined:px,qty:q,role:'entry',atm:0,...(custom?{custom}:{}),onDone:ok=>{if(ok){TERM.draft=false; TERM.px=null; saveTerm(); termDirty(); allDirty()}}});
+    return;
+  }
   placeOrder({side:s,type:TERM.type,px:TERM.type==='MKT'?undefined:px,qty:q,role:'entry',atm:0,...(custom?{custom}:{})});
   if(TERM.type!=='MKT') toast(`${s>0?L2t('Buy','Купівля'):L2t('Sell','Продаж')} ${q} ${TERM.type==='LMT'?L2t('limit','ліміт'):L2t('stop','стоп')} @ ${fP(px)}`,'info');
   TERM.draft=false; TERM.px=null; saveTerm(); termDirty(); allDirty();
@@ -5139,7 +5339,10 @@ const TM_IC={
 function buildTerm(P){
   const T=el_('div','term'); T.addEventListener('pointerdown',e=>e.stopPropagation()); T.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
   const U=LANG==='uk';
-  T.innerHTML=`<div class="tmhd"><span class="tmbadge">SIM</span><span class="tmacc"></span><span class="tmbal"></span></div>
+  T.innerHTML=`<div class="tmmode" role="group" aria-label="${U?'Куди йдуть ордери':'Where orders go'}"><button type="button" data-mode="sim"><i class="tmdot sim"></i>${U?'Симулятор':'Simulator'}</button><button type="button" data-mode="qt"><i class="tmdot qt"></i>Quantower</button></div>
+<div class="tmhd"><span class="tmbadge">SIM</span><span class="tmacc"></span><span class="tmbal"></span></div>
+<label class="tmaccr"><span>${U?'Рахунок':'Account'}</span><select class="tmaccsel" aria-label="${U?'Рахунок Quantower':'Quantower account'}"></select></label>
+<div class="tmwarn" hidden><span class="tmwt"></span><button type="button" data-a="retry">${U?'Перевірити ще раз':'Check again'}</button></div>
 <div class="tmsym"><b class="tmsy"></b><span class="tmlast"></span><select class="tmch" aria-label="${U?'Графік для ордерів':'Chart for orders'}" title="${U?'На якому графіку показувати лінію ордера':'Which chart shows the order line'}"></select></div>
 <div class="tmside" role="group" aria-label="${U?'Сторона':'Side'}"><button type="button" class="tms sell" data-side="-1"><span>${U?'Продати':'Sell'}</span><b class="tmbid"></b></button><button type="button" class="tms buy" data-side="1"><span>${U?'Купити':'Buy'}</span><b class="tmask"></b></button></div>
 <div class="tmtype" role="group" aria-label="${U?'Тип ордера':'Order type'}"><button type="button" data-type="MKT">${U?'Ринок':'Market'}</button><button type="button" data-type="LMT">${U?'Ліміт':'Limit'}</button><button type="button" data-type="STP">${U?'Стоп':'Stop'}</button></div>
@@ -5152,12 +5355,16 @@ function buildTerm(P){
 <div class="tmxr sl"><label class="tmsw"><input type="checkbox" data-k="slOn"><span>${U?'Стоп-лос':'Stop loss'}</span></label><input type="text" class="tmsl" inputmode="decimal" aria-label="${U?'Ціна стоп-лосу':'Stop-loss price'}"><span class="tmxi sli"></span></div>
 <div class="tmnote">${U?'Або витягни ТП / СЛ мишею з лінії ордера на графіку.':'Or drag TP / SL out of the order line on the chart.'}</div></div>
 <button type="button" class="tmgo"><b class="tmgo1"></b><span class="tmgo2"></span></button>
+<div class="tmstat" aria-live="polite"></div>
 <div class="tmpos"><span>${U?'Позиція':'Position'}</span><b class="tpq"></b><span>${U?'Відкритий P&L':'Open P&L'}</span><b class="tpp"></b><span>${U?'Сьогодні':'Today'}</span><b class="tps"></b></div>
 <div class="tmacts"><button type="button" data-a="flat" title="Shift F">${U?'Закрити':'Flatten'}</button><button type="button" data-a="rev" title="Shift R">${U?'Розвернути':'Reverse'}</button><button type="button" data-a="cxl" title="Shift X">${U?'Скас. всі':'Cancel all'}</button></div>
-<div class="tmoh">${U?'Робочі ордери':'Working orders'}</div><div class="tmords"></div>`;
+<div class="tmoh">${U?'Робочі ордери':'Working orders'}</div><div class="tmords"></div>
+<label class="tmcfm"><input type="checkbox" class="tmcfmc"><span>${U?'Підтверджувати кожен справжній ордер':'Confirm every real order'}</span></label>`;
   const q=s=>T.querySelector(s), num=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isFinite(n)?n:null};
   T.addEventListener('click',e=>{
     const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.mode){setLiveMode(b.dataset.mode); termSet({}); return}
+    if(b.dataset.a==='retry'){lvClose(); lvConnect(); termDirty(); return}
     if(b.dataset.side){termSet({side:+b.dataset.side,px:null}); return}   // the draft starts at the current market each time
     if(b.dataset.type){termSet({type:b.dataset.type,px:null}); return}
     if(b.dataset.q){ACC.qty=+b.dataset.q; saveAcc(); termSet({}); syncTradeBars(true); return}
@@ -5171,6 +5378,8 @@ function buildTerm(P){
   T.addEventListener('change',e=>{
     const t=e.target;
     if(t.classList.contains('tmch')){const P2=panes.find(x=>String(x.S.uid)===t.value); if(P2) setTradePane(P2); return}
+    if(t.classList.contains('tmaccsel')){LV.acc=t.value||null; saveLive(); LV.objs.clear(); lvSync(); termDirty(); return}
+    if(t.classList.contains('tmcfmc')){LV.confirm=t.checked; saveLive(); return}
     if(t.dataset.k){TERM[t.dataset.k]=t.checked; termSet({}); return}
     if(t.classList.contains('tmpx')){const v=num(t.value); if(v!=null){const p=Math.round(v/TICK); termSet({px:p,type:TERM.type==='MKT'?typeFor(TERM.side,p):TERM.type})} else termDirty()}
     else if(t.classList.contains('tmq')){const v=Math.round(num(t.value)||0); if(v>=1&&v<=999){ACC.qty=v; saveAcc(); syncTradeBars(true)} termSet({})}
@@ -5186,7 +5395,18 @@ function renderTerm(P){
   const q=s=>T.querySelector(s), U=LANG==='uk', set=(s,v)=>{const e=q(s); if(e&&e.textContent!==v) e.textContent=v}, foc=document.activeElement;
   const val=(s,v,dis)=>{const e=q(s); if(!e) return; if(foc!==e&&e.value!==v) e.value=v; if(dis!=null) e.disabled=dis};
   T.style.setProperty('--tb',CLR.buy||'#1e90fc'); T.style.setProperty('--ts',CLR.sell||'#da3431');
-  set('.tmacc',U?'Симулятор Потоку':'Potik simulator'); set('.tmbal',money(ACC.balance));
+  const LQ=liveMode(), why=LQ?lvBlock():null, A=LQ?lvAcc():null;
+  T.classList.toggle('live',LQ); T.classList.toggle('lvok',LQ&&!why);
+  T.querySelectorAll('.tmmode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===(LQ?'qt':'sim')));
+  {const bd=q('.tmbadge'), on=LQ&&!why; set('.tmbadge',LQ?(on?'LIVE':(LV.st==='connecting'?'…':'OFF')):'SIM'); bd.classList.toggle('on',on); bd.classList.toggle('off',LQ&&!on)}
+  const amt=v=>v==null?'—':v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(LV.cur==='USD'?'USD':LV.cur||'');
+  set('.tmacc',LQ?((LV.state&&LV.state.conn)||'Quantower'):(U?'Симулятор Потоку':'Potik simulator'));
+  set('.tmbal',LQ?(A?amt(LV.bal):''):money(ACC.balance));
+  {const sel=q('.tmaccsel'), accs=lvAccs(), key=LQ+'|'+accs.map(a=>a.id+':'+a.name).join(',')+'|'+LV.acc;
+   q('.tmaccr').hidden=!LQ||!accs.length;
+   if(sel._k!==key&&foc!==sel){sel._k=key; sel.innerHTML=(accs.length>1&&!LV.acc?`<option value="">${U?'Обери рахунок…':'Pick the account…'}</option>`:'')+accs.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.id)}</option>`).join(''); sel.value=LV.acc||''}}
+  {const w=q('.tmwarn'); w.hidden=!why; if(why) set('.tmwt',why); q('.tmwarn [data-a="retry"]').hidden=!(LV.st==='down'||LV.st==='off'||LV.st==='connecting')}
+  {const c=q('.tmcfm'); c.hidden=!LQ; const cb=q('.tmcfmc'); if(cb.checked!==LV.confirm) cb.checked=LV.confirm}
   set('.tmsy',TAB_SYM||SYM); set('.tmlast',fP(D.last));
   {const sel=q('.tmch'), TP=tradePane(), ch=panes.filter(isChartP), key=ch.map(x=>x.S.uid+winLabel(x)).join('|')+(TP?TP.S.uid:'');
    if(sel._k!==key&&foc!==sel){sel._k=key; sel.innerHTML=ch.map(x=>`<option value="${x.S.uid}">${esc((U?'Графік ':'Chart ')+winLabel(x))}</option>`).join(''); if(TP) sel.value=TP.S.uid}}
@@ -5205,14 +5425,16 @@ function renderTerm(P){
   q('.tmxr.tp').classList.toggle('off',!TERM.tpOn); q('.tmxr.sl').classList.toggle('off',!TERM.slOn);
   val('.tmtp',fP(dTp())); val('.tmsl',fP(dSl()));
   set('.tpi','+'+usd(TERM.tpOff)); set('.sli','−'+usd(TERM.slOff));   // 25.11: money only, no ticks (user)
-  const go=q('.tmgo'); go.classList.toggle('buy',s>0); go.classList.toggle('sell',s<0);
-  set('.tmgo1',`${s>0?(U?'Купити':'Buy'):(U?'Продати':'Sell')} ${qn}`);
+  const go=q('.tmgo'); go.classList.toggle('buy',s>0); go.classList.toggle('sell',s<0); go.classList.toggle('blocked',!!why); go.title=why||'';
+  set('.tmgo1',`${s>0?(U?'Купити':'Buy'):(U?'Продати':'Sell')} ${qn}${LQ&&!why?' · LIVE':''}`);
   set('.tmgo2',`${TAB_SYM||SYM} ${mk?(U?'РИНОК':'MARKET'):TERM.type==='LMT'?(U?'ЛІМІТ':'LIMIT'):(U?'СТОП':'STOP')}${mk?'':' @ '+fP(px)}${TERM.tpOn||TERM.slOn?` · ${[TERM.tpOn?'TP':'',TERM.slOn?'SL':''].filter(Boolean).join(' + ')}`:''}`);
-  const p=posPnl(), sess=ACC.balance-BRK.dayBal+p, cls=(e,v)=>{e.classList.toggle('up',v>0); e.classList.toggle('dn',v<0)};
-  set('.tpq',BRK.q?`${BRK.q>0?'Long':'Short'} ${Math.abs(BRK.q)} @ ${fP(BRK.avg)}`:(U?'Немає':'Flat'));
+  {const st=q('.tmstat'), r=LV.res, show=LQ&&r&&Date.now()-r.t<(r.ok===false?9000:4000); st.className='tmstat'+(show?(r.ok===false?' bad':r.ok?' good':' wait'):''); set('.tmstat',show?(r.ok===false?'✕ ':r.ok?'✓ ':'')+r.msg:''); if(show) P._tmF=true}
+  const p=LQ&&BRK.q?(LV.pnl||posPnl()):posPnl(), sess=ACC.balance-BRK.dayBal+p, cls=(e,v)=>{e.classList.toggle('up',v>0); e.classList.toggle('dn',v<0)};
+  set('.tpq',BRK.q?`${BRK.q>0?(U?'Довга':'Long'):(U?'Коротка':'Short')} ${Math.abs(BRK.q)} @ ${fP(BRK.avg)}`:(U?'Немає':'Flat'));
   set('.tpp',BRK.q?(p>=0?'+':'−')+'$'+Math.abs(p).toFixed(2):'—'); cls(q('.tpp'),BRK.q?p:0);
-  set('.tps',(sess>=0?'+':'−')+'$'+Math.abs(sess).toFixed(2)); cls(q('.tps'),sess);
-  const ov=BRK.orders.map(o=>o.id+':'+o.px+':'+(o.qty-o.filled)).join(',')+'|'+LANG;
+  if(LQ){set('.tps',A?amt(LV.bal):'—'); cls(q('.tps'),0)} else{set('.tps',(sess>=0?'+':'−')+'$'+Math.abs(sess).toFixed(2)); cls(q('.tps'),sess)}
+  {const lb=q('.tmpos span:nth-of-type(3)'); const v=LQ?(U?'Баланс':'Balance'):(U?'Сьогодні':'Today'); if(lb&&lb.textContent!==v) lb.textContent=v}
+  const ov=BRK.orders.map(o=>o.id+':'+o.px+':'+o.role+':'+(o.qty-o.filled)).join(',')+'|'+LANG+'|'+LQ;
   if(T._ov!==ov){T._ov=ov; const box=q('.tmords');
     box.innerHTML=BRK.orders.length?BRK.orders.map(o=>{const r=o.role==='tp'?(U?'Ціль':'Target'):o.role==='sl'?(U?'Стоп':'Stop'):o.type==='LMT'?(U?'Ліміт':'Limit'):o.type==='STP'?(U?'Стоп':'Stop'):(U?'Ринок':'Mkt');
       return `<div class="tmo"><span class="${o.role==='sl'?'dn':o.role==='tp'?'up':o.side>0?'bs':'ss'}">${r}</span><span>${o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')} ${o.qty-o.filled} @ ${fP(o.px)}</span><button type="button" data-oid="${o.id}" aria-label="${U?'Скасувати ордер':'Cancel order'}">×</button></div>`}).join('')
@@ -7395,7 +7617,7 @@ function wireCanvas(P){
           if(oh.kind==='order') cancelOrder(oh.id); else if(oh.kind==='pos') flatten();
           else if(oh.kind==='draft'){TERM.draft=false; saveTerm(); termDirty(); allDirty()}
           else if(oh.kind==='dtp'||oh.kind==='dsl'){TERM[oh.kind==='dtp'?'tpOn':'slOn']=false; saveTerm(); termDirty(); allDirty()}
-          else if(oh.kind==='otp'||oh.kind==='osl'){const o=BRK.orders.find(x=>x.id===oh.id); if(o&&o.custom){o.custom[oh.kind==='otp'?'target':'stop']=null; brkChanged()}}
+          else if(oh.kind==='otp'||oh.kind==='osl'){const o=BRK.orders.find(x=>x.id===oh.id); if(o&&o.custom){o.custom[oh.kind==='otp'?'target':'stop']=null; brkChanged(); if(LV.mode==='qt') liveExits(o.id)}}
           else if(oh.kind==='alert'){ALERTS=ALERTS.filter(a=>a.id!==oh.id); saveAlerts(); brkChanged()}
           P.drag={z:'none',moved:true}; return;
         }
@@ -7472,7 +7694,7 @@ function wireCanvas(P){
     else if(drag&&drag.z==='ord'){
       if(drag.kind==='order'){const o=BRK.orders.find(x=>x.id===drag.id); if(o&&o._drag!=null){const np=o._drag, d=np-o.px; delete o._drag; if(drag.moved){if(o.custom){if(o.custom.target!=null) o.custom.target+=d; if(o.custom.stop!=null) o.custom.stop+=d} modifyOrder(o.id,np)}}}
       else if(drag.kind==='dsend'&&!drag.moved) termSend();
-      else if(/^o(tp|sl)/.test(drag.kind)) brkChanged();
+      else if(/^o(tp|sl)/.test(drag.kind)){brkChanged(); if(LV.mode==='qt'&&drag.moved) liveExits(drag.id)}
       else if(drag.kind==='alert') saveAlerts();
       else if(/^d(raft|tp|sl)/.test(drag.kind)){TERM.draft=true; saveTerm(); termDirty()}
     }
@@ -7723,6 +7945,7 @@ document.addEventListener('keydown',e=>{if(SS.hidden) return; e.stopImmediatePro
   let seen=false; try{seen=!!(localStorage.getItem('potik.opened')||BOOT_KEYS['potik.layout.v3']); localStorage.setItem('potik.opened','1')}catch(e){}
   if(p) ssRun(p); else if(!seen) ssShow('new')}   // first visit only; afterwards the last chart opens as it was left (the ПОТІК logo shows the start screen)
 READY=true; $('#busy').hidden=true; snapStart();
+if(LV.mode==='qt') setTimeout(lvConnect,300);   // 08.12: the terminal trades through Quantower
 /* 19.11: price alerts while the tab is hidden or the browser is minimised. requestAnimationFrame stops then, so once a second
    (a tiny worker's timer, which the browser does not slow down; setInterval as a fallback) the feed is drained and alerts checked. */
 {let bgLast=0; const bg=()=>{if(!document.hidden) return; const n=performance.now(); if(n-bgLast<900) return; bgLast=n;
