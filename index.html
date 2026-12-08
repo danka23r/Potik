@@ -235,6 +235,10 @@ canvas.eq{display:block;width:100%;height:150px;border:1px solid var(--q251e2c,#
 .hbtn{padding:3px 9px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
 .hbtn:hover{color:var(--text);border-color:var(--q3a3042,#3a3042)}
 .hbtn[aria-pressed="true"]{color:#fff;border-color:var(--q5a2f68,#5a2f68);background:var(--q2e2238,#2e2238)}
+/* 08.12: setup alerts window */
+.supst{display:grid;gap:3px;margin:0 0 10px;padding:8px 10px;border:1px solid var(--q2a2633,#2a2633);border-radius:6px;font-size:12px}.suprow{display:flex;gap:10px;justify-content:space-between}.suprow span{opacity:.7}.suprow b{font-weight:500;text-align:right}
+.suplog{padding:6px 0;border-bottom:1px solid var(--q2a2633,#2a2633);font-size:12px;line-height:1.45}.suplog b{font-weight:600}
+#setupb.on{color:#2ee6a6}
 .hbtn:disabled{opacity:.4;cursor:default}
 .sim.rp{color:#ffd166;border-color:#5c4a1f}.sim.csv{color:#8fd3ff;border-color:#1f4a5c}.sim.ws{color:#5fe0bd;border-color:#1f5c4a}
 .rbar{display:flex;align-items:center;gap:6px;flex:none;height:34px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--q120d16,#120d16);border-bottom:1px solid #3a2a20;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
@@ -723,6 +727,7 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
       <button type="button" class="hbtn hic" id="tbeye" title="Show the drawing toolbar" aria-label="Show the drawing toolbar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button type="button" class="hbtn" id="clrb" hidden title="Colours: the theme and every colour in one place">Colours</button>
       <button type="button" class="hbtn hic" id="indb" title="Indicators on this chart" aria-label="Indicators on this chart" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5l3.5-4 3 2.5L14 7l3 4 4-3"/><path d="M3 20.5h18" opacity=".55"/></svg></button>
+      <button type="button" class="hbtn hic" id="setupb" title="Setup alerts: HVN / LVN / VWAP + footprint absorption" aria-label="Setup alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg></button>
       <button type="button" class="hbtn hic" id="termb" title="Terminal: buy / sell" aria-label="Terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19V6M4 9l3-3 3 3M17 5v13M14 15l3 3 3-3"/></svg></button>
       <button type="button" class="hbtn hic" id="addwin" title="Add a chart to this screen" aria-label="Add a chart to this screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="3.5" y="5.5" width="8" height="13" rx="1.5"/><rect x="13.5" y="5.5" width="7" height="13" rx="1.5" stroke-dasharray="2 1.7"/><path d="M17 9.8v4.4M14.8 12h4.4" stroke-linecap="round"/></svg></button>
       <button type="button" class="hbtn hic" id="setb" title="Settings: every tool in one place" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.6h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.8l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.8L4.5 9l1.7-2.9 2.3.8 1.6-.9z"/><circle cx="12" cy="12" r="2.7"/></svg></button>
@@ -1447,6 +1452,249 @@ function INSTR_LBL(){try{return (INSTR[DCFG.sym]&&INSTR[DCFG.sym].name)||DCFG.sy
 function askNotify(){try{if(!('Notification' in window)) return; if(Notification.permission==='default') Notification.requestPermission().then(r=>{if(r==='denied') toast('Notifications are blocked in the browser: the alert will only sound and show here','info')});
   else if(Notification.permission==='denied'&&!askNotify.told){askNotify.told=1; toast('Notifications are blocked in the browser: the alert will only sound and show here','info')}}catch(e){}}
 const ALERT_COOL=10;
+/* ---------- setup alerts (08.12.2026): the rules of backtest 2, live ----------
+   Day = Berlin calendar day from 00:00: VWAP, volume profile and TPO start there. Prices are in ticks.
+   Narrative long: TPO value-area mid yesterday > the day before, today's developing one > yesterday's, last close > VWAP.
+   Zones: today's profile up to the previous minute, 5-point bins smoothed 1-2-1; HVN = local peak >= 1.2x mean of
+   non-empty bins, LVN = local trough between two HVNs <= half the smaller one; VWAP +-1 point (not in backtest 2).
+   Pullback (long): zone at least 10 points under the highest high of the last 60 minutes; the bar's low reaches into it,
+   its close stays at or above the zone bottom. Setup: aggressive selling in the bar's lowest 3 ticks >= 2x its median over
+   the previous 30 minutes and >= the day's median so far, and the bar reverses (close > open, upper half).
+   Entry = close + 1 tick, stop 50 ticks, target 100 ticks. Short mirrored. */
+function makeSetupEngine(cfg) {
+  const C = Object.assign({ bin: 20, hvn: 1.2, lvn: 0.5, gap: 40, absMult: 2, stop: 50, target: 100, from: 870, to: 1140, vwapZone: true, vwapBand: 4, nearPts: 3, tick: 0.25 }, cfg || {});
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const bcache = new Map();
+  const berlin = (minute) => {
+    let v = bcache.get(minute); if (v) return v;
+    const o = {}; for (const x of fmt.formatToParts(new Date(minute * 60000))) o[x.type] = x.value;
+    v = { day: `${o.year}-${o.month}-${o.day}`, bmin: (+o.hour) * 60 + (+o.minute) }; bcache.set(minute, v);
+    if (bcache.size > 20000) bcache.clear();
+    return v;
+  };
+  const days = new Map();          // day -> {bars: [], byMin: Map}
+  const vaCache = new Map();
+  let lastMin = -1, closedMin = -1;
+  const E = { cfg: C, days, state: null, events: [] };
+
+  function bar(minute) {
+    const { day, bmin } = berlin(minute);
+    let D = days.get(day); if (!D) { D = { day, bars: [], byMin: new Map() }; days.set(day, D); if (days.size > 6) { const k = [...days.keys()].sort()[0]; days.delete(k); vaCache.delete(k) } }
+    let b = D.byMin.get(minute);
+    if (!b) { b = { minute, bmin, o: 0, h: -1e18, l: 1e18, c: 0, v: 0, pv: 0, p2v: 0, cells: new Map() }; D.byMin.set(minute, b); D.bars.push(b); if (D.bars.length > 1 && D.bars[D.bars.length - 2].minute > minute) D.bars.sort((a, x) => a.minute - x.minute) }
+    return b;
+  }
+  function put(b, p, buy, sell, unk) {
+    const q = buy + sell + unk; let c = b.cells.get(p); if (!c) { c = [0, 0, 0]; b.cells.set(p, c) }
+    c[0] += buy; c[1] += sell; c[2] += unk; b.v += q; b.pv += p * q; b.p2v += p * p * q;
+    if (p > b.h) b.h = p; if (p < b.l) b.l = p;
+  }
+  // a single trade (live): side 1 buy, -1 sell, 0 unknown
+  E.addTrade = (ms, p, size, side, quiet) => {
+    const minute = Math.floor(ms / 60000), b = bar(minute);
+    if (!b.v) b.o = p; b.c = p;
+    put(b, p, side > 0 ? size : 0, side < 0 ? size : 0, side ? 0 : size);
+    const out = [];
+    if (!quiet && lastMin >= 0 && minute > lastMin) out.push(...E.closeMinute(lastMin));
+    if (minute > lastMin) lastMin = minute;
+    if (!quiet) out.push(...E.touch(p, ms));
+    return out;
+  };
+  // no trade for a while: close the last minute once the clock has moved 3 s past its end
+  E.clock = (nowMs) => (lastMin >= 0 && Math.floor((nowMs - 3000) / 60000) > lastMin ? E.closeMinute(lastMin) : []);
+  // after the history: the state as of the last finished minute (no alerts for the past)
+  E.prime = () => { let best = -1; for (const D of days.values()) for (const b of D.bars) if (b.minute < lastMin && b.minute > best) best = b.minute; if (best >= 0) E.closeMinute(best); E.events.length = 0 };
+  // a whole minute at once (history / tests): cells = [[p, buy, sell, unk], ...]
+  E.addMinute = (minute, o, c, cells) => { const b = bar(minute); b.o = o; b.c = c; for (const [p, x, y, z] of cells) put(b, p, x, y, z); if (minute > lastMin) lastMin = minute };
+
+  const median = (a) => { if (!a.length) return NaN; const s = Float64Array.from(a).sort(); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 };
+  function vaMid(bars, upto) {
+    const cnt = new Map();
+    const per = new Map();
+    for (const b of bars) { if (upto != null && b.bmin >= upto) continue; const k = Math.floor(b.bmin / 30); let r = per.get(k); if (!r) { r = [1e18, -1e18]; per.set(k, r) } if (b.l < r[0]) r[0] = b.l; if (b.h > r[1]) r[1] = b.h }
+    if (!per.size) return NaN;
+    for (const [, [lo, hi]] of per) for (let r = Math.floor(lo / 4); r <= Math.floor(hi / 4); r++) cnt.set(r, (cnt.get(r) || 0) + 1);
+    const rows = [...cnt.keys()].sort((a, b) => a - b), n = rows.map((r) => cnt.get(r));
+    let i = 0; for (let k = 1; k < n.length; k++) if (n[k] > n[i]) i = k;
+    let lo = i, hi = i, acc = n[i]; const tot = n.reduce((a, b) => a + b, 0);
+    while (acc < 0.7 * tot) { const up = hi + 1 < n.length ? n[hi + 1] : -1, dn = lo - 1 >= 0 ? n[lo - 1] : -1; if (up >= dn) { hi++; acc += up } else { lo--; acc += dn } }
+    return (rows[lo] + rows[hi]) / 2 * 4 + 2;
+  }
+  function zonesOf(prof) {
+    if (!prof.size) return [];
+    let lo = 1e18, hi = -1e18; for (const p of prof.keys()) { const b = Math.floor(p / C.bin); if (b < lo) lo = b; if (b > hi) hi = b }
+    const vol = new Float64Array(hi - lo + 1); for (const [p, v] of prof) vol[Math.floor(p / C.bin) - lo] += v;
+    const N = vol.length, sm = new Float64Array(N);
+    for (let i = 0; i < N; i++) sm[i] = 0.25 * vol[Math.max(0, i - 1)] + 0.5 * vol[i] + 0.25 * vol[Math.min(N - 1, i + 1)];
+    let s = 0, c = 0; for (const v of sm) if (v > 0) { s += v; c++ }
+    if (c < 5) return [];
+    const mean = s / c, out = [], peaks = [];
+    const wmax = (i) => { let m = -1e18; for (let k = Math.max(0, i - 2); k <= Math.min(N - 1, i + 2); k++) if (sm[k] > m) m = sm[k]; return m };
+    const wmin = (i) => { let m = 1e18; for (let k = Math.max(0, i - 2); k <= Math.min(N - 1, i + 2); k++) if (sm[k] < m) m = sm[k]; return m };
+    for (let i = 0; i < N; i++) if (sm[i] === wmax(i) && sm[i] >= C.hvn * mean) peaks.push(i);
+    for (const i of peaks) out.push({ type: 'HVN', lo: (lo + i) * C.bin, hi: (lo + i + 1) * C.bin - 1 });
+    for (let i = 0; i < N; i++) {
+      if (sm[i] !== wmin(i)) continue;
+      const above = peaks.filter((k) => k > i), below = peaks.filter((k) => k < i);
+      if (!above.length || !below.length) continue;
+      const ref = Math.min(sm[Math.min(...above)], sm[Math.max(...below)]);
+      if (sm[i] <= C.lvn * ref) out.push({ type: 'LVN', lo: (lo + i) * C.bin, hi: (lo + i + 1) * C.bin - 1 });
+    }
+    return out;
+  }
+  const validDays = () => [...days.values()].filter((D) => D.bars.length >= 600 && new Date(D.day + 'T12:00:00Z').getUTCDay() % 6 !== 0).map((D) => D.day).sort();
+  const va = (day) => { let v = vaCache.get(day); if (v == null) { v = vaMid(days.get(day).bars); vaCache.set(day, v) } return v };
+
+  // the state just before minute `minute` (narrative, zones, VWAP, recent high/low), for today's bars up to index i
+  function stateAt(D, i) {
+    const g = D.bars, r = g[i];
+    const vd = validDays().filter((d) => d < D.day); if (vd.length < 2) return null;
+    const prev = vd[vd.length - 1], prev2 = vd[vd.length - 2];
+    if (g[0].bmin > 5 || i < 1) return null;
+    let cv = 0, cpv = 0; for (let k = 0; k < i; k++) { cv += g[k].v; cpv += g[k].pv }
+    const vwapPrev = cpv / cv, vwapNow = (cpv + r.v * 0 + g[i].pv) / (cv + g[i].v);
+    const dev = vaMid(g, r.bmin), vaP = va(prev), vaP2 = va(prev2);
+    const up = vaP > vaP2 && dev > vaP && g[i - 1].c > vwapPrev, dn = vaP < vaP2 && dev < vaP && g[i - 1].c < vwapPrev;
+    const prof = new Map(); for (let k = 0; k < i; k++) for (const [p, c] of g[k].cells) prof.set(p, (prof.get(p) || 0) + c[0] + c[1] + c[2]);
+    const zs = zonesOf(prof);
+    const rec = g.slice(Math.max(0, i - 60), i);
+    return { side: up ? 1 : dn ? -1 : 0, prev, prev2, vaP, vaP2, dev, vwapPrev, vwapNow, zones: zs, refHi: Math.max(...rec.map((b) => b.h)), refLo: Math.min(...rec.map((b) => b.l)) };
+  }
+  function pickZone(st, s, l, h, c, vwapNow) {
+    const zs = st.zones.slice();
+    if (C.vwapZone) { const v = Math.round(st.vwapPrev); zs.push({ type: 'VWAP', lo: v - C.vwapBand, hi: v + C.vwapBand }) }
+    zs.sort((a, b) => s === 1 ? b.hi - a.hi : a.lo - b.lo);
+    for (const z of zs) {
+      if (s === 1 && z.hi <= st.refHi - C.gap && l <= z.hi && c >= z.lo) return z;
+      if (s === -1 && z.lo >= st.refLo + C.gap && h >= z.lo && c <= z.hi) return z;
+    }
+    return null;
+  }
+  // a finished minute: is it a setup?
+  E.closeMinute = (minute) => {
+    if (minute <= closedMin) return []; closedMin = minute;
+    const { day, bmin } = berlin(minute), D = days.get(day); if (!D) return [];
+    const i = D.bars.findIndex((b) => b.minute === minute); if (i < 0) return [];
+    const r = D.bars[i];
+    if (bmin < C.from || bmin >= C.to) { E.state = null; return [] }
+    const st = stateAt(D, i); E.state = st && Object.assign({ minute }, st);
+    if (!st || !st.side) return [];
+    const s = st.side, z = pickZone(st, s, r.l, r.h, r.c, st.vwapNow); if (!z) return [];
+    const g = D.bars;
+    let lo3 = 0, hi3 = 0; for (const [p, c] of r.cells) { if (p <= r.l + 2) lo3 += c[1]; if (p >= r.h - 2) hi3 += c[0] }
+    const meas = s === 1 ? lo3 : hi3;
+    const ext = (b) => { let a = 0; for (const [p, c] of b.cells) { if (s === 1 ? p <= b.l + 2 : p >= b.h - 2) a += s === 1 ? c[1] : c[0] } return a };
+    const w = g.slice(Math.max(0, i - 30), i); const med = w.length >= 10 ? median(w.map(ext)) : NaN;
+    const typ = i >= 1 ? median(g.slice(0, i).map(ext)) : NaN;
+    const rev = s === 1 ? (r.c > r.o && r.c >= (r.h + r.l) / 2) : (r.c < r.o && r.c <= (r.h + r.l) / 2);
+    if (!(meas > 0 && !isNaN(med) && meas >= C.absMult * med && (isNaN(typ) || meas >= typ) && rev)) return [];
+    const entry = r.c + s, stop = entry - s * C.stop, target = entry + s * C.target;
+    const near = Math.abs((z.lo + z.hi) / 2 - st.vwapNow) * C.tick <= C.nearPts + C.bin * C.tick / 2;
+    const ev = { kind: 'setup', minute, bmin, side: s, zone: z.type, zoneLo: z.lo, zoneHi: z.hi, near: z.type !== 'VWAP' && near, entry, stop, target, meas, med, typ };
+    E.events.push(ev); return [ev];
+  };
+  // a live trade: has price just come into a zone that fits the narrative? (stage 1, once per zone and half hour)
+  const touched = new Map();
+  E.touch = (p, ms) => {
+    const st = E.state; if (!st || !st.side) return [];
+    const { bmin } = berlin(Math.floor(ms / 60000)); if (bmin < C.from || bmin >= C.to) return [];
+    const s = st.side, z = pickZone(st, s, p, p, p, st.vwapNow); if (!z) return [];
+    const key = z.type === 'VWAP' ? 'VWAP' : z.type + z.lo, last = touched.get(key) || -1e18;
+    if (ms - last < 30 * 60000 || ms - (touched.get('*') || -1e18) < 10 * 60000) return [];   // a zone once per 30 min, any zone once per 10 min
+    touched.set(key, ms); touched.set('*', ms);
+    const ev = { kind: 'zone', ms, side: s, zone: z.type, zoneLo: z.lo, zoneHi: z.hi, price: p };
+    E.events.push(ev); return [ev];
+  };
+  return E;
+}
+/* setup alerts in Potik: settings, notifications (toast, sound, Windows, Telegram) and the window (08.12.2026).
+   Function declarations only, and state on window: the history arrives before the rest of the page has run. */
+function setupsCfg(){if(!window.__SUPC){let c={}; try{c=JSON.parse(localStorage.getItem('potik.setups')||'{}')||{}}catch(e){} window.__SUPC=Object.assign({on:true,from:'14:30',to:'19:00',zones:true,sound:true,win:true,tg:false,token:'',chat:'',log:[]},c)} return window.__SUPC}
+function setupsSave(){try{localStorage.setItem('potik.setups',JSON.stringify(setupsCfg()))}catch(e){}}
+function setupsMin(s){const m=/^(\d{1,2}):(\d{2})$/.exec(String(s||'').trim()); return m?(+m[1])*60+(+m[2]):null}
+function setupsEng(){
+  if(!window.__SUPE){const c=setupsCfg(); window.__SUPE=makeSetupEngine({from:setupsMin(c.from)??870,to:setupsMin(c.to)??1140});
+    setInterval(()=>{try{const E=window.__SUPE; if(E&&E.ready) for(const ev of E.clock(Date.now())) setupsFire(ev)}catch(e){console.warn('setups',e)}},5000)}
+  return window.__SUPE}
+// the Quantower tick history (chunks of ms / ticks / size / side), once, before live trades
+function setupsLoad(chunks){
+  if(!INSTR[DCFG.sym]||INSTR[DCFG.sym].crypto) return;
+  const E=setupsEng(); let n=0;
+  for(const c of chunks) for(let k=0;k<c.t.length;k++){E.addTrade(c.t[k],c.p[k],c.s[k],c.d[k],true); n++}
+  E.prime(); E.ready=true; E.loaded=n;
+}
+function setupsTrade(ms,px,size,sd){const E=window.__SUPE; if(!E||!E.ready||!setupsCfg().on) return; for(const ev of E.addTrade(ms,px,size,sd||0)) setupsFire(ev)}
+function setupsPx(t){return fP?fP(t):(t*INSTR[DCFG.sym].tick).toFixed(2)}
+function setupsTime(ms){try{return new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ms))}catch(e){return ''}}
+function setupsText(ev){
+  const sym=(INSTR[DCFG.sym]&&INSTR[DCFG.sym].name)||DCFG.sym, L=ev.side>0, zn=`${ev.zone} ${setupsPx(ev.zoneLo)}–${setupsPx(ev.zoneHi+(ev.zone==='VWAP'?0:1))}`;
+  if(ev.kind==='zone') return {title:`${sym}: ціна в зоні ${ev.zone}`,body:`Наратив ${L?'ЛОНГ':'ШОРТ'} · зона ${zn} · ціна ${setupsPx(ev.price)} · ${setupsTime(ev.ms)}. Чекаю поглинання на футпринті.`,icon:'🟡'};
+  const tk=INSTR[DCFG.sym].tick;
+  return {title:`СЕТАП ${L?'ЛОНГ':'ШОРТ'} ${sym}`,icon:L?'🟢':'🔴',
+    body:`Зона ${zn}${ev.near?' (біля VWAP)':''} · вхід ${setupsPx(ev.entry)} · стоп ${setupsPx(ev.stop)} (−${(Math.abs(ev.entry-ev.stop)*tk).toFixed(2)}) · тейк ${setupsPx(ev.target)} (+${(Math.abs(ev.target-ev.entry)*tk).toFixed(2)}) · поглинання ${Math.round(ev.meas)} контр. при звичайних ${isNaN(ev.med)?'—':ev.med} · свічка ${setupsTime((ev.minute)*60000)}–${setupsTime((ev.minute+1)*60000)}${ev.zone==='VWAP'?' · VWAP-сетапи не були в бектесті №2':''}`};
+}
+function setupsTg(text){const c=setupsCfg(); if(!c.tg||!c.token||!c.chat) return Promise.resolve(false);
+  return fetch(`https://api.telegram.org/bot${encodeURIComponent(c.token)}/sendMessage`,{method:'POST',mode:'no-cors',body:new URLSearchParams({chat_id:c.chat,text})}).then(()=>true).catch(()=>false)}
+function setupsBeep(setup){if(!setupsCfg().sound) return; try{AUD=AUD||new (window.AudioContext||window.webkitAudioContext)(); const seq=setup?[880,1100,1320]:[660]; seq.forEach((f,i)=>{const o=AUD.createOscillator(), g=AUD.createGain(), t=AUD.currentTime+i*.16; o.frequency.value=f; g.gain.setValueAtTime(.08,t); g.gain.exponentialRampToValueAtTime(.0001,t+.14); o.connect(g); g.connect(AUD.destination); o.start(t); o.stop(t+.16)})}catch(e){}}
+function setupsFire(ev){
+  const c=setupsCfg(); if(!c.on||(ev.kind==='zone'&&!c.zones)) return;
+  const m=setupsText(ev);
+  c.log.unshift({at:Date.now(),kind:ev.kind,title:m.title,body:m.body}); c.log=c.log.slice(0,40); setupsSave();
+  try{toast(`${m.icon} ${m.title} · ${m.body}`,'alert')}catch(e){}
+  setupsBeep(ev.kind==='setup');
+  if(c.win) try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification(`${m.icon} ${m.title}`,{body:m.body,tag:'potik-setup-'+Date.now(),requireInteraction:ev.kind==='setup'}); n.onclick=()=>{try{window.focus()}catch(e){} n.close()}}}catch(e){}
+  setupsTg(`${m.icon} ${m.title}\n${m.body}`);
+  try{const w=document.getElementById('setupsLog'); if(w&&w.isConnected) setupsDrawLog(w)}catch(e){}
+}
+function setupsDrawLog(w){const c=setupsCfg(); w.innerHTML=''; if(!c.log.length){w.appendChild(el_('p','acnote','Ще не було жодного сповіщення.')); return}
+  for(const x of c.log.slice(0,12)){const r=el_('div','suplog'); r.append(el_('b',null,`${new Date(x.at).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${x.title}`),el_('div',null,x.body)); w.appendChild(r)}}
+function openSetups(){
+  const c=setupsCfg();
+  openDialog('Алерти сетапів',body=>{
+    body.appendChild(el_('p','idesc','Потік стежить за NQ за правилами бектесту №2 і пише, коли ціна прийшла у зону HVN / LVN / VWAP за наративом (TPO + VWAP), і коли на 1-хв футпринті є поглинання з розворотом. VWAP, профіль і TPO рахуються від 00:00 за Берліном. Вкладка має бути відкрита, а Quantower з PotikBridge — запущені.'));
+    const st=el_('div','supst'); body.appendChild(st);
+    const f=el_('div','fields'); body.appendChild(f);
+    const row=(l,ctl)=>{const r=el_('label','frow'); r.append(el_('span',null,l),ctl); f.appendChild(r); return ctl};
+    const chk=(l,k,after)=>{const x=el_('input'); x.type='checkbox'; x.checked=!!c[k]; x.addEventListener('change',()=>{c[k]=x.checked; setupsSave(); after&&after()}); return row(l,x)};
+    const tim=(l,k)=>{const x=el_('input'); x.type='time'; x.value=c[k]; x.addEventListener('change',()=>{if(setupsMin(x.value)==null) return; c[k]=x.value; setupsSave(); const E=window.__SUPE; if(E){E.cfg.from=setupsMin(c.from); E.cfg.to=setupsMin(c.to)}}); return row(l,x)};
+    chk('Увімкнути алерти','on'); tim('Стежити з (Берлін)','from'); tim('До (Берлін)','to');
+    chk('Попередження «ціна в зоні»','zones'); chk('Звук','sound'); chk('Сповіщення Windows','win',()=>{if(c.win) askNotify()});
+    body.appendChild(el_('h4','acsub','Telegram'));
+    body.appendChild(el_('p','idesc','1) У Telegram відкрий @BotFather → /newbot, придумай назву, і він дасть токен. 2) Напиши своєму боту будь-що (наприклад «привіт»). 3) Встав токен сюди і натисни «Знайти chat id». Токен зберігається лише в цьому браузері; нікому його не показуй.'));
+    const f2=el_('div','fields'); body.appendChild(f2);
+    const row2=(l,ctl)=>{const r=el_('label','frow'); r.append(el_('span',null,l),ctl); f2.appendChild(r); return ctl};
+    const tg=el_('input'); tg.type='checkbox'; tg.checked=!!c.tg; tg.addEventListener('change',()=>{c.tg=tg.checked; setupsSave()}); row2('Надсилати в Telegram',tg);
+    const tok=el_('input'); tok.type='password'; tok.placeholder='123456:ABC…'; tok.value=c.token; tok.autocomplete='off'; tok.addEventListener('change',()=>{c.token=tok.value.trim(); setupsSave()}); row2('Токен бота',tok);
+    const chat=el_('input'); chat.type='text'; chat.placeholder='напр. 512345678'; chat.value=c.chat; chat.addEventListener('change',()=>{c.chat=chat.value.trim(); setupsSave()}); row2('Chat id',chat);
+    const act=el_('div','dact'), msg=el_('p','acnote');
+    const b=(t,fn)=>{const x=el_('button','btn2',t); x.type='button'; x.addEventListener('click',fn); act.appendChild(x); return x};
+    b('Знайти chat id',()=>{c.token=tok.value.trim(); setupsSave(); if(!c.token){msg.textContent='Спершу встав токен.'; return} msg.textContent='Шукаю…';
+      fetch(`https://api.telegram.org/bot${encodeURIComponent(c.token)}/getUpdates`).then(r=>r.json()).then(j=>{
+        if(!j.ok){msg.textContent='Telegram не прийняв токен: '+(j.description||'помилка'); return}
+        const u=(j.result||[]).map(x=>x.message||x.edited_message).filter(Boolean).pop();
+        if(!u){msg.textContent='Повідомлень боту поки немає. Напиши йому щось у Telegram і натисни ще раз.'; return}
+        c.chat=String(u.chat.id); chat.value=c.chat; c.tg=true; tg.checked=true; setupsSave(); msg.textContent=`Знайдено: ${u.chat.first_name||u.chat.title||''} (${c.chat}). Тепер натисни «Тест».`})
+        .catch(()=>{msg.textContent='Браузер не зміг прочитати відповідь Telegram. Дізнайся свій id у боті @userinfobot і встав його в поле Chat id.'})});
+    b('Тест',()=>{const ev={kind:'setup',minute:Math.floor(Date.now()/60000)-1,side:1,zone:'HVN',zoneLo:Math.round(D.last/20)*20-20,zoneHi:Math.round(D.last/20)*20-1,near:false,entry:Math.round(D.last)+1,stop:Math.round(D.last)-49,target:Math.round(D.last)+101,meas:30,med:10};
+      const m=setupsText(ev); toast(`🧪 ТЕСТ · ${m.title} · ${m.body}`,'alert'); setupsBeep(true); askNotify();
+      try{if(c.win&&Notification.permission==='granted') new Notification(`🧪 ТЕСТ · ${m.title}`,{body:m.body})}catch(e){}
+      setupsTg(`🧪 ТЕСТ, не сигнал\n${m.title}\n${m.body}`).then(ok=>{msg.textContent=c.tg&&c.token&&c.chat?(ok?'Тест надіслано: перевір Telegram.':'Не вдалося надіслати в Telegram (перевір інтернет).'):'Тест показано тут. Для Telegram заповни токен і chat id.'})});
+    body.append(act,msg);
+    body.appendChild(el_('h4','acsub','Останні сповіщення'));
+    const lg=el_('div'); lg.id='setupsLog'; body.appendChild(lg); setupsDrawLog(lg);
+    const paint=()=>{if(!st.isConnected){clearInterval(tm); return} const E=window.__SUPE; st.innerHTML='';
+      const line=(a,b)=>{const r=el_('div','suprow'); r.append(el_('span',null,a),el_('b',null,b)); st.appendChild(r)};
+      if(DCFG.src!=='qt'||!E){line('Стан','працює лише з даними Quantower (Data → Quantower)'); return}
+      if(!E.ready){line('Стан','чекаю історію з Quantower…'); return}
+      const s=E.state, now=setupsMin(setupsTime(Date.now())), inWin=now!=null&&now>=E.cfg.from&&now<E.cfg.to;
+      line('Стан',c.on?(inWin?'стежу':`чекаю вікна ${c.from}–${c.to}`):'вимкнено');
+      if(s){line('Наратив',s.side>0?'ЛОНГ':s.side<0?'ШОРТ':'немає (угод не шукаю)');
+        line('Value area TPO',`${setupsPx(s.vaP2)} → ${setupsPx(s.vaP)} → ${setupsPx(s.dev)}`); line('VWAP від 00:00',setupsPx(s.vwapNow));
+        const zs=s.zones.slice().sort((a,b)=>b.lo-a.lo).map(z=>`${z.type} ${setupsPx(z.lo)}`).join(' · '); line('Зони',zs||'—')}
+      else line('Наратив','з’явиться у вікні, на закритті хвилини')};
+    paint(); const tm=setInterval(paint,2000);
+  });
+}
 function alertTrade(size,side,px){for(const a of ALERTS) if(a.on&&a.kind==='big'&&size>=a.value&&(a.op==='any'||(a.op==='buy')===(side>0))&&sim.t-(a.fired||-1e9)>2) alertFire(a,`${sideTxt(side)} print ${size} @ ${fP(px)}`)}
 let alPrev=null, alSec=0, alBars=0;
 function alertTick(){
@@ -5817,6 +6065,7 @@ function makeWsFeed(url,sub,opt){
           const px=Math.round(r.price/TICK);
           let sd=r.sd; if(!sd&&this.ask&&this.bid) sd=px>=this.ask?1:px<=this.bid?-1:0; if(!sd) sd=px>this.lastPx?1:px<this.lastPx?-1:this.lastSd;
           this.lastPx=px; this.lastSd=sd; addTrade(t,sd,r.size,px); this.n++;
+          if(this.qt) try{setupsTrade(r.ms,px,r.size,r.sd||0)}catch(e){console.warn('setups',e)}   // 08.12: setup alerts
         }else if(r.type==='quote'){
           this.bid=Math.round(r.bid/TICK); this.ask=Math.round(r.ask/TICK);
           if(!this.book){bkMoveTo(this.bid); if(r.bs) BK.bs[bkI(this.bid)]=r.bs; if(r.as) BK.bs[bkI(this.ask)]=r.as}
@@ -5872,6 +6121,7 @@ function makeWsFeed(url,sub,opt){
           const newN=ch.reduce((a,c)=>a+c.t.length,0);
           if(F.qc){const L=F.qc.lastMs; ch=ch.map(c=>{let k=0; while(k<c.t.length&&c.t[k]<=L) k++; return k?{t:c.t.subarray(k),p:c.p.subarray(k),s:c.s.subarray(k),d:c.d.subarray(k)}:c}).filter(c=>c.t.length); ch=F.qc.chunks.concat(ch)}
           const H=wsCut(ch);
+          try{setupsLoad(ch)}catch(e){console.warn('setups',e)}   // 08.12: setup alerts read the same history
           if(F.hello&&F.hello.symbol&&ch.length){const sym=F.hello.symbol, root=DCFG.sym, last=Math.max(H.lastMs, +x.to>0?+x.to-1:0), from=F.qc?F.qc.fromMs:qtWinStart(clamp_(+DCFG.qtDays||5,1,30)), fd=F.qc?Math.floor(F.qc.lastMs/864e5):-1e9;
             F.cacheInfo={cached:F.qc?F.qc.n:0,fresh:newN};
             setTimeout(()=>{qtcSave(root,sym,from,last,ch,fd).catch(e=>console.warn('Quantower cache save',e))},3000)}
@@ -6588,6 +6838,7 @@ UK_RX.push([/^Tab “(.+)” closed · \+ → Reopen closed tab$/,'Вкладк�
 Object.assign(UK,{"DOM beside the chart":"Стакан біля графіка","Window":"Вікно","Show as":"Показати як"});
 
 Object.assign(UK,{"Notifications are blocked in the browser: the alert will only sound and show here":"Сповіщення заблоковані в браузері: алерт лише прозвучить і з’явиться тут"});
+Object.assign(UK,{"Setup alerts: HVN / LVN / VWAP + footprint absorption":"Алерти сетапів: HVN / LVN / VWAP + поглинання на футпринті","Setup alerts":"Алерти сетапів"});
 
 Object.assign(UK,{"DOM & tape": "Стакан і стрічка", "Program": "Програма", "Basic": "Основне", "Advanced": "Розширене", "Time zone": "Часовий пояс", "Order book": "Стакан", "Search": "Пошук", "My Indicators code": "Код моїх індикаторів", "Search: colour, DOM, sound…": "Пошук: «колір», «стакан», «звук»…", "Settings sections": "Розділи налаштувань", "Bars": "Бари", "Ready-made sets": "Готові набори", "Other": "Інше", "Drawings on the chart": "Малюнки на графіку", "Save your own set and apply it to every chart": "Збережи свій набір і застосуй до всіх графіків", "Time, ticks or volume in one bar": "Час, тіки або об’єм в одному барі", "The switch shows it on the chart.": "Перемикач — показати на графіку.", "Less common": "Рідше потрібні", "Show fewer": "Сховати зайві", "＋ Add a study": "＋ Класичний індикатор", "RSI, MACD, Bollinger, pivots…": "RSI, MACD, Боллінджер, півоти…", "For experienced traders. Most of it is off by default, you can leave it as it is.": "Для досвідчених. Майже все тут вимкнене за замовчуванням — можна не чіпати.", "For every DOM and every Time & Sales window.": "Для всіх вікон стакану і стрічки угод.", "How you place orders and what goes into P&L.": "Як ти ставиш ордери і що рахує P&L.", "Theme, language, time and your saved settings.": "Тема, мова, час і твої збереження.", "Look": "Вигляд", "The colours of the whole screen": "Кольори всього екрана", "Clock and time scale": "Годинник і шкала часу", "A small panel with the values under the cursor": "Невелика панель зі значеннями під курсором", "Background, text, buyers and sellers": "Фон, текст, покупці й продавці", "Controls": "Керування", "Binance, instrument, days of history": "Binance, інструмент, днів історії", "Saved settings": "Збереження", "Snapshots every 5 minutes, recently deleted": "Копії кожні 5 хвилин, нещодавно видалене", "For developers": "Для розробника", "Your own indicators in JavaScript": "Свої індикатори на JavaScript", "Nothing found. Try another word.": "Нічого не знайдено. Спробуй інше слово.", "Open a chart window to change its indicators.": "Відкрий вікно графіка, щоб змінити його індикатори.", "Buys and sells at every price in the bar": "Купівлі й продажі на кожній ціні бару", "Bubbles where big trades went through": "Бульбашки там, де пройшли великі угоди", "Where big limit orders are waiting": "Де стоять великі лімітні заявки", "Buys minus sells, added up": "Покупки мінус продажі, наростаючим підсумком", "Average price by volume since the open": "Середня ціна за об’ємом з початку дня", "Where the most volume traded": "Де торгували найбільше", "Time spent at every price": "Скільки часу ціна була на кожному рівні", "Boxes around blocks of time": "Рамки навколо блоків часу", "Colours the bars by RSI": "Фарбує свічки за RSI", "Two moving averages": "Дві ковзні середні", "Volume and delta rows under the chart": "Рядки об’єму й дельти під графіком", "Resting size on each side of the book": "Лімітки з кожного боку стакану", "How fast the trades come in": "Як швидко йдуть угоди", "Zoomed out, coloured cells take the place of the numbers": "Віддалено — кольорові клітинки замість цифр", "What every cell shows": "Що показує кожна клітинка", "Something else beside it, if you want": "Ще щось поруч, якщо хочеш", "How many ticks go into one row": "Скільки тіків в одному рядку", "The brighter the cell, the more volume or delta": "Чим яскравіша клітинка, тим більше об’єму чи дельти", "The price with the most volume in each bar": "Ціна з найбільшим об’ємом у кожному барі", "Buys minus sells for the whole bar": "Покупки мінус продажі за весь бар", "Total volume of the bar": "Весь об’єм бару", "Smaller trades get no bubble": "Менші угоди без бульбашки", "Thin lines one standard deviation away from VWAP": "Тонкі лінії на одне стандартне відхилення від VWAP", "A faint halo around the line": "Ледь помітне світіння навколо лінії", "Each day: its own profile for every day on the chart": "«Кожен день» — свій профіль для кожного дня на графіку", "Where 70% of the day’s volume traded": "Де пройшло 70% денного об’єму", "Colours from few orders to many": "Кольори від малих заявок до великих", "The current book beside the newest bar": "Поточний стакан біля останнього бару", "One box for every block of this many minutes": "Одна рамка на кожен такий блок хвилин", "OHLC line and indicator names at the top": "Рядок OHLC і назви індикаторів угорі", "Candles, bars, line…": "Свічки, бари, лінія…", "A click on Bid / Ask places a limit order": "Клік по Bid / Ask ставить лімітний ордер", "Buy / Sell / Flatten buttons under the DOM": "Кнопки Купити / Продати / Флет під стаканом", "Taken off P&L on every fill": "Віднімається від P&L при кожному виконанні", "How much worse market and stop orders fill": "Наскільки гірше виконуються ринкові й стоп-ордери", "Filled Bid / Ask columns and volume bars": "Залиті колонки Bid / Ask і смужки об’єму", "Smaller prints are not listed": "Менші угоди не показуються", "Prints that come close together become one row": "Угоди, що йдуть впритул, стають одним рядком", "Buys and sells at every price in the bar.": "Купівлі й продажі на кожній ціні бару.", "Bubbles where big trades went through.": "Бульбашки там, де пройшли великі угоди.", "Where big limit orders are waiting.": "Де стоять великі лімітні заявки.", "Buys minus sells, added up.": "Покупки мінус продажі, наростаючим підсумком.", "Average price by volume since the open.": "Середня ціна за об’ємом з початку дня.", "Where the most volume traded.": "Де торгували найбільше.", "Time spent at every price.": "Скільки часу ціна була на кожному рівні.", "Boxes around blocks of time.": "Рамки навколо блоків часу.", "Colours the bars by RSI.": "Фарбує свічки за RSI.", "Two moving averages.": "Дві ковзні середні.", "Volume and delta rows under the chart.": "Рядки об’єму й дельти під графіком.", "Resting size on each side of the book.": "Лімітки з кожного боку стакану.", "How fast the trades come in.": "Як швидко йдуть угоди."});
 UK_RX.push([/^Window (\d+) · (.+)$/,'Вікно $1 · $2'],[/^How the candles and the chart look\. Window (\d+)\.$/,'Як виглядають свічки і сам графік. Вікно $1.'],[/^More indicators \((\d+)\)$/,'Ще індикатори ($1)'],[/^“(.+)” applied to this window$/,'«$1» застосовано до цього вікна']);
@@ -7528,7 +7779,9 @@ function tabNewHere(){   // a new tab with one chart like the first chart of thi
 }
 $('#addw').addEventListener('click',()=>tabNewHere());   // 20.11: + = a new tab straight away, like TradingView
 $('#addwin').addEventListener('click',()=>openAddWindow());
-$('#termb').addEventListener('click',()=>toggleTerminal());   // 22.11: Terminal window on / off
+$('#termb').addEventListener('click',()=>toggleTerminal());
+$('#setupb').addEventListener('click',()=>openSetups());   // 08.12: setup alerts
+{const sb=$('#setupb'); const upd=()=>{try{sb.classList.toggle('on',DCFG.src==='qt'&&setupsCfg().on&&!!(window.__SUPE&&window.__SUPE.ready))}catch(e){}}; upd(); setInterval(upd,3000)}   // 22.11: Terminal window on / off
 /* 20.11: the indicators button (top right) — only the indicators, each with a switch for the active chart; nothing else */
 {const pop=el_('div','indpop'); pop.hidden=true; pop.setAttribute('role','dialog'); pop.setAttribute('aria-label','Indicators on this chart'); document.body.appendChild(pop);
   const chartP=()=>active&&active.S.view==='chart'?active:panes.find(Q=>Q.S.view==='chart');
