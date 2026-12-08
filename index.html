@@ -1679,6 +1679,14 @@ function openSetups(){
       const m=setupsText(ev); toast(`🧪 ТЕСТ · ${m.title} · ${m.body}`,'alert'); setupsBeep(true); askNotify();
       try{if(c.win&&Notification.permission==='granted') new Notification(`🧪 ТЕСТ · ${m.title}`,{body:m.body})}catch(e){}
       setupsTg(`🧪 ТЕСТ, не сигнал\n${m.title}\n${m.body}`).then(ok=>{msg.textContent=c.tg&&c.token&&c.chat?(ok?'Тест надіслано: перевір Telegram.':'Не вдалося надіслати в Telegram (перевір інтернет).'):'Тест показано тут. Для Telegram заповни токен і chat id.'})});
+    b('Приклади',()=>{askNotify(); const L0=Math.round(D.last||0), z0=Math.floor(L0/20)*20, m0=Math.floor(Date.now()/60000)-1;
+      const evs=[{kind:'zone',ms:Date.now(),side:1,zone:'HVN',zoneLo:z0-20,zoneHi:z0-1,price:z0-12},
+        {kind:'setup',minute:m0,side:1,zone:'HVN',zoneLo:z0-20,zoneHi:z0-1,near:false,entry:z0-3,stop:z0-53,target:z0+97,meas:32,med:5},
+        {kind:'setup',minute:m0,side:-1,zone:'LVN',zoneLo:z0+40,zoneHi:z0+59,near:true,entry:z0+43,stop:z0+93,target:z0-57,meas:27,med:6}];
+      let i=0; const next=()=>{if(i>=evs.length){msg.textContent=c.tg&&c.token&&c.chat?'Надіслано 3 приклади: перевір Telegram.':'Приклади показано тут. Для Telegram заповни токен і chat id.'; return}
+        const m=setupsText(evs[i++]); toast(`${m.icon} ПРИКЛАД · ${m.title} · ${m.body}`,'alert'); setupsBeep(i>1);
+        setupsTg(`🧪 ПРИКЛАД, не сигнал\n${m.icon} ${m.title}\n${m.body}`).then(()=>setTimeout(next,1200))};
+      msg.textContent='Надсилаю…'; next()});
     body.append(act,msg);
     body.appendChild(el_('h4','acsub','Останні сповіщення'));
     const lg=el_('div'); lg.id='setupsLog'; body.appendChild(lg); setupsDrawLog(lg);
