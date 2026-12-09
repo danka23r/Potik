@@ -727,6 +727,7 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
       <button type="button" class="hbtn hic" id="tbeye" title="Show the drawing toolbar" aria-label="Show the drawing toolbar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button type="button" class="hbtn" id="clrb" hidden title="Colours: the theme and every colour in one place">Colours</button>
       <button type="button" class="hbtn hic" id="indb" title="Indicators on this chart" aria-label="Indicators on this chart" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5l3.5-4 3 2.5L14 7l3 4 4-3"/><path d="M3 20.5h18" opacity=".55"/></svg></button>
+      <button type="button" class="hbtn hic" id="archb" title="Архів тіків: переглянути збережений день" aria-label="Tick archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10"/><path d="M10 12.5h4"/></svg></button>
       <button type="button" class="hbtn hic" id="setupb" title="Setup alerts: HVN / LVN / VWAP + footprint absorption" aria-label="Setup alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg></button>
       <button type="button" class="hbtn hic" id="termb" title="Terminal: buy / sell" aria-label="Terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19V6M4 9l3-3 3 3M17 5v13M14 15l3 3 3-3"/></svg></button>
       <button type="button" class="hbtn hic" id="addwin" title="Add a chart to this screen" aria-label="Add a chart to this screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="3.5" y="5.5" width="8" height="13" rx="1.5"/><rect x="13.5" y="5.5" width="7" height="13" rx="1.5" stroke-dasharray="2 1.7"/><path d="M17 9.8v4.4M14.8 12h4.4" stroke-linecap="round"/></svg></button>
@@ -916,7 +917,10 @@ const INSTR={
 };
 const DCFG_DEF=()=>({sym:'NQ',ses:'eth',src:'sim',ds:'',wsUrl:'',wsSub:'',bnc:'fut',days:21,qtPort:8765,qtDays:5});
 let DCFG=DCFG_DEF(); try{DCFG={...DCFG,...(JSON.parse(localStorage.getItem('potik.data.v1')||'null')||{})}}catch(e){}
-const saveDcfg=()=>{try{localStorage.setItem('potik.data.v1',JSON.stringify(DCFG))}catch(e){}};
+// 09.12.2026: archive view — ?day=YYYY-MM-DD&sym=MNQ shows one saved day of the PotikBridge tick archive (frozen: no live data, no alerts)
+const ARCH=(()=>{try{const u=new URLSearchParams(location.search), d=u.get('day'); if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null; const s=(u.get('sym')||'').toUpperCase(); return {day:d,sym:s}}catch(e){return null}})();
+if(ARCH){if(!INSTR[ARCH.sym]||INSTR[ARCH.sym].crypto) ARCH.sym=INSTR[DCFG.sym]&&!INSTR[DCFG.sym].crypto?DCFG.sym:'MNQ'; DCFG={...DCFG,sym:ARCH.sym,src:'qt'}}
+const saveDcfg=()=>{if(ARCH) return; try{localStorage.setItem('potik.data.v1',JSON.stringify(DCFG))}catch(e){}};
 // futures show the whole trading day (ETH, 18:00–17:00 New York = 00:00–23:00 Central Europe) unless the user picks RTH again; one-time switch for old settings
 if(!DCFG.sesV2){DCFG={...DCFG,ses:'eth',sesV2:1}; saveDcfg()}
 {const b=document.getElementById('busy'); if(b){document.getElementById('busyMsg').textContent='Building the market…'; b.hidden=false; await new Promise(r=>setTimeout(r,40))}}
@@ -942,6 +946,15 @@ if(DCFG.src==='bnc'&&CRYPTO&&IN_CLAUDE) BOOT_MSG='Live Binance data cannot load 
 else if(DCFG.src==='bnc'&&CRYPTO){try{BNL=await bncLoad(INSTR[DCFG.sym],HIST_DAYS,DCFG.bnc,f=>{const m=document.getElementById('busyMsg'); if(m) m.textContent=`Loading ${INSTR[DCFG.sym].bsym} from Binance · ${Math.round(f*100)}%`})}catch(e){BOOT_MSG=`Binance could not be reached (${e.message||e}), so the simulator is running.`}}
 if(DCFG.src==='qt'&&INSTR[DCFG.sym]&&INSTR[DCFG.sym].crypto) DCFG.src='sim';
 if(DCFG.src==='qt'&&IN_CLAUDE) BOOT_MSG='Quantower data cannot load inside Claude, so the simulator is running. Open the site: '+SITE_URL;
+else if(DCFG.src==='qt'&&ARCH){const A=await archLoad(DCFG.sym,ARCH.day,4);
+  if(A.chunks&&A.n){const tdn=Math.floor(Date.parse(ARCH.day+'T00:00:00Z')/864e5);   // only up to the end of the chosen trading day
+    const ch=A.chunks.map(c=>{let k=c.t.length; while(k>0&&Math.floor((exSec(c.t[k-1])+TOFF)/DAY)>tdn) k--; return k<c.t.length?{t:c.t.subarray(0,k),p:c.p.subarray(0,k),s:c.s.subarray(0,k),d:c.d.subarray(0,k)}:c}).filter(c=>c.t.length);
+    const H=wsCut(ch);
+    if(H&&H.n&&H.dnum[H.dnum.length-1]===tdn){WSF=makeWsFeed(null,null,{qt:true,offline:true}); Object.assign(WSF,{H,first:{price:H.P[0]*INSTR[DCFG.sym].tick},dnum:H.dnum[0],status:'archive',closed:true,lastMs:H.lastMs,drain(){this.q.length=0; return false}});
+      {const op=WSF.open; WSF.open=function(i){op.call(this,i); BK.bs.fill(0); if(BK.ws) BK.ws.fill(0); BK.on=false}}
+      ARCH.n=A.n; BOOT_MSG=`Архів · ${DCFG.sym} · ${archDayName(ARCH.day)} · ${fK_(H.dayA[H.dayA.length-1]-H.dayA[H.dayA.length-2])} угод за день`}
+    else BOOT_MSG=`Архів: за ${archDayName(ARCH.day)} у архіві ${DCFG.sym} немає угод цієї сесії. Працює симулятор.`}
+  else BOOT_MSG=`Архів ${DCFG.sym} ${ARCH.day}: ${A.err||'день не знайдено'}. Працює симулятор.`}
 else if(DCFG.src==='qt'){const qd=clamp_(+DCFG.qtDays||5,1,30); {const m=document.getElementById('busyMsg'); if(m) m.textContent='Reading the saved Quantower history…'} const QC=await qtcLoad(DCFG.sym,qd); WSF=makeWsFeed(QT_URL(),JSON.stringify({type:'subscribe',symbol:DCFG.sym,days:qd,session:DCFG.ses,...(QC?{from:QC.lastMs+1}:{})}),{qt:true,qc:QC}); const ok=await WSF.ready; if(!ok){
   /* 21.11: no bridge (weekend, Quantower off) → show the real prints already saved in this browser, frozen at the last one,
      instead of a simulated market. Only with nothing saved does the simulator still run. */
@@ -6143,6 +6156,83 @@ function makeWsFeed(url,sub,opt){
   };
   return F;
 }
+// ---------- 09.12.2026: tick archive of PotikBridge (D:\PotikData\<ROOT>) — list of saved days, one day as frozen history
+function archDayName(d){try{return new Intl.DateTimeFormat('uk-UA',{timeZone:'UTC',weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(d+'T12:00:00Z'))}catch(e){return d}}
+function archLoad(sym,day,k){
+  return new Promise(res=>{let ws=null, done=false, n=0, hello=null; const chunks=[];
+    const bm=document.getElementById('busyMsg'), bb=document.getElementById('busy'), say=t=>{if(bm){bm.textContent=t; if(bb) bb.hidden=false}};
+    let tm=0; const fin=v=>{if(done) return; done=true; clearTimeout(tm); try{ws&&ws.close()}catch(e){} res(v)};
+    const arm=ms=>{clearTimeout(tm); tm=setTimeout(()=>fin({err:'міст перестав відповідати'}),ms)};
+    arm(15000); say(`Архів · ${sym} · ${day} · підключаюсь до Quantower…`);
+    try{ws=new WebSocket(QT_URL())}catch(e){return fin({err:e.message})}
+    ws.onopen=()=>{ws.send(JSON.stringify({type:'archive_day',symbol:sym,day,days:k}))};
+    ws.onerror=()=>fin({err:'немає звʼязку з мостом (чи відкритий Quantower і чи запущений PotikBridge?)'});
+    ws.onclose=()=>fin({err:'міст закрив зʼєднання'});
+    ws.onmessage=e=>{let m; try{m=JSON.parse(e.data)}catch(_){return}
+      for(const x of Array.isArray(m)?m:[m]){if(!x||typeof x!=='object') continue;
+        if(x.type==='hello'){hello=x; arm(60000); continue}
+        if(x.type==='progress'){arm(60000); say('Архів · '+(x.text||'')); continue}
+        if(x.type==='error'){fin({err:String(x.msg||'помилка')}); return}
+        if(x.type==='hist'){arm(60000); const tk=INSTR[sym].tick, nn=(x.dt||[]).length, bt=+x.tick||tk, c={t:new Float64Array(nn),p:new Int32Array(nn),s:new Int32Array(nn),d:new Int8Array(nn)}; let t=+x.t0||0;
+          for(let i=0;i<nn;i++){t+=+x.dt[i]; c.t[i]=t; c.p[i]=Math.round(x.p[i]*bt/tk); c.s[i]=Math.max(1,Math.round(+x.s[i]||1)); c.d[i]=Math.sign(+x.d[i]||0)}
+          chunks.push(c); n+=nn; say(`Архів · ${sym} · ${fK_(n)} угод · ${x.day||''}`); continue}
+        if(x.type==='hist_end'){fin({chunks,n,hello}); return}
+      }};
+  });
+}
+// the list of saved days from the bridge
+function archList(sym){
+  return new Promise(res=>{let ws=null, done=false; const fin=v=>{if(done) return; done=true; clearTimeout(tm); try{ws&&ws.close()}catch(e){} res(v)};
+    const tm=setTimeout(()=>fin({err:'міст не відповів'}),10000);
+    try{ws=new WebSocket(QT_URL())}catch(e){return fin({err:e.message})}
+    ws.onopen=()=>ws.send(JSON.stringify({type:'archive_list',symbol:sym}));
+    ws.onerror=()=>fin({err:'немає звʼязку з мостом — відкрий Quantower із запущеним PotikBridge'});
+    ws.onmessage=e=>{let x; try{x=JSON.parse(e.data)}catch(_){return} if(x&&x.type==='archive_list') fin(x); else if(x&&x.type==='error') fin({err:String(x.msg||'помилка')})};
+  });
+}
+function archUrl(sym,day){return location.pathname+'?day='+day+'&sym='+sym}
+function openArchive(){
+  let sym=ARCH?DCFG.sym:(INSTR[DCFG.sym]&&!INSTR[DCFG.sym].crypto?DCFG.sym:'MNQ');
+  openDialog('Архів тіків',body=>{
+    body.appendChild(el_('p','idesc','Твій власний архів: міст PotikBridge у Quantower записує кожну угоду, а після кінця дня перевіряє кожну годину проти хвилинних свічок і зберігає день у D:\\PotikData. Поки Quantower увімкнений, кожен день додається сам. Відкрий день, щоб переглянути його як звичайний графік із футпринтом (без live).'));
+    const bar=el_('div','dact'); body.appendChild(bar);
+    for(const k of ['MNQ','NQ','ES','MES']){if(!INSTR[k]) continue; const b=el_('button','btn2'+(k===sym?' on':''),k); b.type='button'; b.addEventListener('click',()=>{sym=k; [...bar.children].forEach(x=>x.classList.toggle('on',x===b)); load()}); bar.appendChild(b)}
+    const st=el_('p','acnote'); body.appendChild(st);
+    const box=el_('div'); box.style.cssText='max-height:52vh;overflow:auto;margin-top:6px'; body.appendChild(box);
+    const load=()=>{st.textContent='Читаю список днів…'; box.innerHTML='';
+      archList(sym).then(r=>{
+        if(r.err){st.textContent=r.err; return}
+        const ds=(r.days||[]).slice().reverse(); const full=ds.filter(d=>d.status==='full'||d.status==='kept').length;
+        st.textContent=ds.length?`${sym}: ${ds.length} днів у архіві, повних ${full}.`+(r.busy?` Зараз міст збирає: ${r.busy}.`:''):`${sym}: у архіві ще немає днів`+(r.busy?` (міст зараз збирає ${r.busy}).`:'. Міст почне збирати за кілька хвилин після запуску.');
+        const tb=el_('table'); tb.style.cssText='width:100%;border-collapse:collapse;font-size:12px';
+        for(const d of ds){const tr=el_('tr'); tr.style.borderBottom='1px solid var(--line)';
+          const ok=d.status==='full'||d.status==='kept';
+          const td=(t,css)=>{const x=el_('td',null,t); x.style.cssText='padding:5px 6px;'+(css||''); tr.appendChild(x); return x};
+          td(archDayName(d.day),'white-space:nowrap');
+          td(d.status==='full'?'✓ повний':d.status==='kept'?'✓ збережений раніше':'⚠ неповний'+(d.missing?' · бракує годин (UTC): '+d.missing.split(',').join(', '):''),ok?'color:var(--up,#2ec4a0)':'color:#f2b34c');
+          td(d.prints?fK_(d.prints)+' угод':'','color:var(--muted);text-align:right');
+          const c=td('','text-align:right'); const b=el_('button','btn2','Відкрити'); b.type='button'; b.addEventListener('click',()=>{window.open(archUrl(sym,d.day),'_blank')}); c.appendChild(b);
+          tb.appendChild(tr)}
+        box.appendChild(tb)})};
+    load();
+  });
+}
+// in an archive tab: the day and arrows to the neighbouring saved days, on top of the chart
+function archBanner(){
+  if(!ARCH) return;
+  const b=el_('div'); b.style.cssText='position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;gap:8px;align-items:center;padding:4px 10px;border-radius:6px;background:#3a2a0a;border:1px solid #f2b34c;color:#ffd98a;font:600 12px system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4)';
+  const btn=(t,ti,fn)=>{const x=el_('button',null,t); x.type='button'; x.title=ti; x.style.cssText='background:none;border:1px solid #f2b34c55;border-radius:4px;color:#ffd98a;padding:1px 7px;cursor:pointer;font:inherit'; x.addEventListener('click',fn); return x};
+  const lab=el_('span',null,`АРХІВ · ${DCFG.sym} · ${archDayName(ARCH.day)}`);
+  const prev=btn('◀','Попередній збережений день',()=>{}), next=btn('▶','Наступний збережений день',()=>{});
+  prev.disabled=next.disabled=true;
+  b.append(prev,lab,next,btn('Дні','Усі збережені дні',()=>openArchive()),btn('✕ Live','Повернутись до живого графіка',()=>{location.href=location.pathname}));
+  document.body.appendChild(b);
+  archList(DCFG.sym).then(r=>{const ds=(r.days||[]).filter(d=>d.status!=='none').map(d=>d.day).sort(); const i=ds.indexOf(ARCH.day);
+    const go=(d,el)=>{if(!d) return; el.disabled=false; el.onclick=()=>{location.href=archUrl(DCFG.sym,d)}};
+    const before=ds.filter(d=>d<ARCH.day), after=ds.filter(d=>d>ARCH.day);
+    go(before[before.length-1],prev); go(after[0],next);
+    if(i>=0){const d=r.days.find(x=>x.day===ARCH.day); if(d&&d.status==='partial') lab.textContent+=' · ⚠ неповний'}});
+}
 function fK_(v){return v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'k':String(v)}
 
 /* ---------- Binance (crypto, public data, no key) ----------
@@ -7789,6 +7879,8 @@ $('#addw').addEventListener('click',()=>tabNewHere());   // 20.11: + = a new tab
 $('#addwin').addEventListener('click',()=>openAddWindow());
 $('#termb').addEventListener('click',()=>toggleTerminal());
 $('#setupb').addEventListener('click',()=>openSetups());   // 08.12: setup alerts
+$('#archb').addEventListener('click',()=>openArchive());   // 09.12: tick archive
+if(ARCH){try{archBanner(); $('#setupb').style.display='none'}catch(e){console.warn('archive banner',e)}}
 {const sb=$('#setupb'); const upd=()=>{try{sb.classList.toggle('on',DCFG.src==='qt'&&setupsCfg().on&&!!(window.__SUPE&&window.__SUPE.ready))}catch(e){}}; upd(); setInterval(upd,3000)}   // 22.11: Terminal window on / off
 /* 20.11: the indicators button (top right) — only the indicators, each with a switch for the active chart; nothing else */
 {const pop=el_('div','indpop'); pop.hidden=true; pop.setAttribute('role','dialog'); pop.setAttribute('aria-label','Indicators on this chart'); document.body.appendChild(pop);
@@ -8042,10 +8134,10 @@ function updateSource(){
   $('#pp').hidden=$('#spd').hidden=!!FEED.live; $('#rbar').hidden=!RP.on; syncReplayBar(true);
 }
 setPlaying(G.playing); updateSource();
-if(!RP.on&&FEED.qt){const shutTip=()=>{if(FEED.qt&&(FEED.closed||mktClosedNow())) $('#srcb').title=mktClosedNow()?'Market closed (Friday 17:00 – Sunday 18:00 New York). The chart shows the real prints up to the close.':'Quantower is not sending data. The chart shows the real prints saved before.'};
+if(!RP.on&&FEED.qt){const shutTip=()=>{if(ARCH){$('#srcb').title=`Архів тіків: ${DCFG.sym} ${ARCH.day} (з диска, без live)`; return} if(FEED.qt&&(FEED.closed||mktClosedNow())) $('#srcb').title=mktClosedNow()?'Market closed (Friday 17:00 – Sunday 18:00 New York). The chart shows the real prints up to the close.':'Quantower is not sending data. The chart shows the real prints saved before.'};
   shutTip(); setInterval(()=>{updateSource(); shutTip()},60000);
   // saved history only: once the market is open, look for the bridge every 2 minutes and reload when it answers
-  if(FEED.closed) setInterval(()=>{if(mktClosedNow()) return; try{const w=new WebSocket(QT_URL()); w.onopen=()=>{try{w.close()}catch(e){} location.reload()}; w.onerror=()=>{}}catch(e){}},120000)}
+  if(FEED.closed&&!ARCH) setInterval(()=>{if(mktClosedNow()) return; try{const w=new WebSocket(QT_URL()); w.onopen=()=>{try{w.close()}catch(e){} location.reload()}; w.onerror=()=>{}}catch(e){}},120000)}
 $('#srcb').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();
   if(CRYPTO&&FEED.kind==='sim'&&!RP.on&&IN_CLAUDE) openDialog('Live data',body=>{
     body.appendChild(el_('p','idesc','Claude’s viewer does not let this page connect to Binance, so here the market is always simulated and the prices are not real. Live Binance data works on the site:'));
