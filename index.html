@@ -2604,6 +2604,13 @@ function prep(cv){
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); return {ctx,w:r.width,h:r.height};
 }
+// 12.12: TV price-scale tag: outlined (orders, TP, SL) or filled (the position)
+function tagTV(ctx,x,w,y,lo,hi,c,filled,txt){
+  y=clamp(y,lo+9,hi-9); const top=Math.round(y-9)+.5;
+  ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x+2.5,top,w-5,18,2); else ctx.rect(x+2.5,top,w-5,18);
+  ctx.fillStyle=filled?c:TVC.bg; ctx.fill(); ctx.strokeStyle=c; ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle=filled?'#fff':c; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(txt,x+7,y+.5);
+}
 function tag(ctx,x,w,y,lo,hi,bg,fg,txt){
   y=clamp(y,lo+8,hi-8); ctx.fillStyle=bg; ctx.fillRect(x+2,y-8,w-4,16);
   ctx.fillStyle=fg; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(txt,x+7,y+.5);
@@ -2699,7 +2706,7 @@ function legendHead(ctx,S,c){
 // overlay layer of a chart: crosshair, axis tags, values of the bar under the cursor; redrawn on every mouse move without the chart
 function drawChartOverlay(P,ctx,w,h){
   ctx.clearRect(0,0,w,h); const V=P.V, g=V.g; if(!g||P.S.view!=='chart') return;
-  const {plotW,pH,timeTop,last,B,AX}=g, hv=V.hover, inPlot=hv&&hv.x<plotW&&hv.y<timeTop, showX=inPlot&&P.mode!=='pointer', hi=inPlot?g.barAt(hv.x):null;
+  const {plotW,pH,timeTop,last,B,AX}=g, hv=V.hover, inPlot=hv&&hv.x<plotW&&hv.y<timeTop, showX=inPlot&&P.mode!=='pointer'&&!V._hk, hi=inPlot?g.barAt(hv.x):null;
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,plotW,timeTop); ctx.clip(); ctx.setLineDash([3,3]); ctx.lineWidth=1;
   if(showX){ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.beginPath(); ctx.moveTo(Math.round(hv.x)+.5,0); ctx.lineTo(Math.round(hv.x)+.5,timeTop); if(hv.y<pH){ctx.moveTo(0,Math.round(hv.y)+.5); ctx.lineTo(plotW,Math.round(hv.y)+.5)} ctx.stroke()}
   else if(G.cross&&G.cross.P!==P&&(G.globalX||(P.S.link&&G.cross.link===P.S.link))){const x=Math.round(g.xAt(G.cross.t))+.5, y=Math.round(g.yOf(G.cross.p))+.5;
@@ -3210,12 +3217,11 @@ function drawChart(P,ctx,w,h){
   if(I.vwap.on) tag(ctx,plotW,AX,yOf(B[last].vwap/TICK),0,pH,hexA(I.vwap.color,.35),'#fff',B[last].vwap.toFixed(DEC));
   if(DOMCFG.noteGuides) for(const k in NOTES) tag(ctx,plotW,AX,yOf(+k),0,pH,hexA(DOMCFG.noteCol,.35),'#fff',fP(+k));
   if(!P||P===tradePane()){
-    for(const o of BRK.orders){const px=o._drag??o.px, c=tvOrdCol(o); tag(ctx,plotW,AX,yOf(px),0,pH,tvMix(c,.3),'#fff',fP(px));
-      if(o.role==='entry'&&o.custom){if(o.custom.target!=null) tag(ctx,plotW,AX,yOf(o.custom.target),0,pH,tvMix(TVC.tp,.3),'#e6fff8',fP(o.custom.target)); if(o.custom.stop!=null) tag(ctx,plotW,AX,yOf(o.custom.stop),0,pH,tvMix(TVC.sl,.3),'#fff4e0',fP(o.custom.stop))}}
-    if(BRK.q) tag(ctx,plotW,AX,yOf(BRK.avg),0,pH,tvMix(BRK.q>0?TVC.buy:TVC.sell,.3),'#fff',fP(BRK.avg));
+    for(const o of BRK.orders){const px=o._drag??o.px, c=tvOrdCol(o); tagTV(ctx,plotW,AX,yOf(px),0,pH,c,false,fP(px));
+      if(o.role==='entry'&&o.custom){if(o.custom.target!=null) tagTV(ctx,plotW,AX,yOf(o.custom.target),0,pH,TVC.tp,false,fP(o.custom.target)); if(o.custom.stop!=null) tagTV(ctx,plotW,AX,yOf(o.custom.stop),0,pH,TVC.sl,false,fP(o.custom.stop))}}
   }
-  if(draftOn(P)){const dp=dPx(), cE=TERM.side>0?TVC.buy:TVC.sell; tag(ctx,plotW,AX,yOf(dp),0,pH,tvMix(cE,.3),'#fff',fP(dp)); if(TERM.tpOn) tag(ctx,plotW,AX,yOf(dTp()),0,pH,tvMix(TVC.tp,.3),'#e6fff8',fP(dTp())); if(TERM.slOn) tag(ctx,plotW,AX,yOf(dSl()),0,pH,tvMix(TVC.sl,.3),'#fff4e0',fP(dSl()))}
-  if(BRK.q) tag(ctx,plotW,AX,yOf(BRK.avg),0,pH,posPnl()>=0?'#2ee6a6':'#ff5c7a','#0b0710',fP(BRK.avg));
+  if(draftOn(P)){const dp=dPx(), cE=TERM.side>0?TVC.buy:TVC.sell; tagTV(ctx,plotW,AX,yOf(dp),0,pH,cE,false,fP(dp)); if(TERM.tpOn) tagTV(ctx,plotW,AX,yOf(dTp()),0,pH,TVC.tp,false,fP(dTp())); if(TERM.slOn) tagTV(ctx,plotW,AX,yOf(dSl()),0,pH,TVC.sl,false,fP(dSl()))}
+  if(BRK.q&&(!P||P===tradePane())) tagTV(ctx,plotW,AX,yOf(BRK.avg),0,pH,BRK.q>0?TVC.buy:TVC.sell,true,fP(BRK.avg));
   tag(ctx,plotW,AX,yOf(D.last),0,pH,'#fff','#000',lastStr());
   if(!G.hideDraw) for(const d of DR){
     const st=d.st||{}; if(!visibleIn(d,P)) continue;
@@ -5458,6 +5464,7 @@ const ordLabel=o=>`${o.role==='tp'?'TP':o.role==='sl'?'SL':sideTxt(o.side).toUpp
 function posPnl(){return BRK.q?(D.last-BRK.avg)*BRK.q*usdTick():0}
 // working orders, position, price alerts and fills on a chart; registers the clickable parts in g.ord
 function drawTrading(ctx,g,R,P){
+  g.hov=P&&P.V&&P.V.hover||null;
   g.ord=[]; const {yOf,pH}=g; ctx.save(); ctx.font=`600 10px ${MONO}`; ctx.textBaseline='middle';
   const placed=[];   // labels that would overlap slide left of each other
   const box=(txt,y,col,kind,id,xr)=>{
@@ -5716,19 +5723,44 @@ const TVC={buy:'#2962ff',sell:'#f23645',tp:'#22ab94',sl:'#f7a21b',bg:'#0c0d10',b
 const tvMix=(c,a)=>{const h=c.replace('#',''), n=parseInt(h,16), r=n>>16&255, g=n>>8&255, b=n&255, m=[12,13,16];
   return `rgb(${Math.round(m[0]+(r-m[0])*a)},${Math.round(m[1]+(g-m[1])*a)},${Math.round(m[2]+(b-m[2])*a)})`};
 function tvRect(ctx,x,y,w,h,r){ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h)}
-// an outlined group of cells, right edge at xr; returns the left edge and where the × cell starts
-function tvGroup(ctx,cells,xr,y,c){
-  const H=20, pad=8, ws=cells.map(t=>t==='×'?22:Math.ceil(ctx.measureText(t).width)+pad*2), W=ws.reduce((a,b)=>a+b,0), x0=Math.round(xr-W), top=Math.round(y-H/2)+.5;
-  ctx.fillStyle=tvMix(c,.1); tvRect(ctx,x0+.5,top,W,H,3); ctx.fill(); ctx.strokeStyle=hexA(c,.8); ctx.lineWidth=1; ctx.stroke();
-  let x=x0, cx=x0; ctx.textAlign='center'; ctx.textBaseline='middle';
+// 12.12 (user: «як на TV — світло, охайно»): a TradingView order label, right edge (or arrow tip) at xr.
+// cells: [qty, value]; o.tip: arrow toward the price scale (TP / SL / orders); o.fillQty: the qty cell filled with the colour
+// (position, entry order); o.vc: colour of the value text; the × cell shows only while the mouse is on the label (g.hov).
+// Returns the left edge, where the × cell starts (cx, -9 when hidden) and the right edge.
+function tvGroup(ctx,cells,xr,y,c,o,g){
+  o=o||{}; cells=cells.filter(t=>t!=='×');
+  const H=20, pad=7, tip=o.tip?7:0, top=Math.round(y-H/2)+.5;
+  const fN=`12px ${UI}`, fU=`10px ${UI}`;
+  const wOf=t=>{const m=/^(.*?)( USD)$/.exec(t); if(!m){ctx.font=fN; return ctx.measureText(t).width} ctx.font=fN; const a=ctx.measureText(m[1]).width; ctx.font=fU; return a+ctx.measureText(m[2]).width};
+  const ws=cells.map((t,i)=>Math.ceil(wOf(t))+pad*2+(i===0?2:0));
+  let W=ws.reduce((a,b)=>a+b,0);
+  const h=g&&g.hov, hovered=h&&Math.abs(h.y-y)<=11&&h.x>=xr-W-tip-26&&h.x<=xr+4;
+  const XW=hovered?20:0; W+=XW;
+  const x1=Math.round(xr-tip), x0=x1-W;
+  // body: rounded on the left, arrow (or rounded) on the right
+  const r=3; ctx.beginPath(); ctx.moveTo(x0+r+.5,top); ctx.lineTo(x1+.5,top);
+  if(tip){ctx.lineTo(x1+tip+.5,y+.5); ctx.lineTo(x1+.5,top+H)} else{ctx.arcTo(x1+r+.5,top,x1+r+.5,top+r,r); ctx.lineTo(x1+r+.5,top+H-r); ctx.arcTo(x1+r+.5,top+H,x1+.5,top+H,r)}
+  ctx.lineTo(x0+r+.5,top+H); ctx.arcTo(x0+.5,top+H,x0+.5,top+H-r,r); ctx.lineTo(x0+.5,top+r); ctx.arcTo(x0+.5,top,x0+r+.5,top,r); ctx.closePath();
+  ctx.fillStyle=TVC.bg; ctx.fill();
+  if(o.fillQty){ctx.save(); ctx.clip(); ctx.fillStyle=c; ctx.fillRect(x0,top-1,ws[0]+.5,H+2); ctx.restore()}
+  ctx.strokeStyle=c; ctx.lineWidth=1; ctx.stroke();
+  let x=x0; ctx.textBaseline='middle';
   cells.forEach((t,i)=>{
-    if(i){ctx.fillStyle=hexA(c,.8); ctx.fillRect(x,top,1,H)}
-    if(t==='×'){cx=x; ctx.strokeStyle=c; ctx.lineWidth=1.2; const m=x+ws[i]/2, k=3.5; ctx.beginPath(); ctx.moveTo(m-k,y-k); ctx.lineTo(m+k,y+k); ctx.moveTo(m+k,y-k); ctx.lineTo(m-k,y+k); ctx.stroke()}
-    else{ctx.fillStyle=c; ctx.fillText(t,x+ws[i]/2,y+.5)}
+    if(i&&!(o.fillQty&&i===1)){ctx.fillStyle=hexA(c,.55); ctx.fillRect(x,top+4,1,H-8)}
+    const col=i===0?(o.fillQty?'#fff':c):(o.vc||c), cx=x+ws[i]/2, m=/^(.*?)( USD)$/.exec(t);
+    ctx.fillStyle=col; ctx.textAlign='left';
+    if(m){ctx.font=fN; const a=ctx.measureText(m[1]).width; ctx.font=fU; const b=ctx.measureText(m[2]).width, sx=cx-(a+b)/2;
+      ctx.font=fN; ctx.fillText(m[1],sx,y+.5); ctx.font=fU; ctx.globalAlpha=.8; ctx.fillText(m[2],sx+a,y+1); ctx.globalAlpha=1}
+    else{ctx.font=fN; ctx.textAlign='center'; ctx.fillText(t,cx,y+.5)}
     x+=ws[i];
   });
-  return {x0,cx,x1:x0+W};
+  let cx=-9;
+  if(hovered){cx=x; ctx.fillStyle=hexA(c,.55); ctx.fillRect(x,top+4,1,H-8); ctx.strokeStyle=c; ctx.lineWidth=1.2; const m=x+XW/2, k=3.2; ctx.beginPath(); ctx.moveTo(m-k,y-k); ctx.lineTo(m+k,y+k); ctx.moveTo(m+k,y-k); ctx.lineTo(m-k,y+k); ctx.stroke()}
+  ctx.font=fN;
+  return {x0,cx,x1:hovered?x+XW:x1+tip};
 }
+// TV line styles: TP / SL dash-dot, working orders dashed, the position solid
+const TVDASH={exit:[9,3,2,3],order:[6,4],pos:[]};
 const tvOrdCol=o=>o.role==='tp'?TVC.tp:o.role==='sl'?TVC.sl:o.side>0?TVC.buy:TVC.sell;
 const tvUsd=v=>(v<0?'−':'+')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD';
 // [ТП | СЛ] buttons ending at xr; dotted border like TV's working-order buttons; returns the left edge
@@ -5748,35 +5780,34 @@ function tvBtns(ctx,g,list,xr,y,dotted){
 // working orders, pending TP / SL of entry orders, the position — TV style, right edges in the same column as the draft
 function drawLiveTV(ctx,g,R){
   const {yOf,pH}=g, U=LANG==='uk', xr=Math.round(R-26)+.5-34, vis=y=>y>-10&&y<pH+10;
+  const reg=(kind,id,y,r)=>g.ord.push({kind,id,y,x0:r.x0,x1:r.x1,cx0:r.cx<0?-9:r.cx,cx1:r.cx<0?-9:r.cx+20});
   const hline=(p,c,dash,a,w)=>{const y=Math.round(yOf(p))+.5; ctx.strokeStyle=hexA(c,a); ctx.setLineDash(dash); ctx.lineWidth=w||1; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(R,y); ctx.stroke(); ctx.setLineDash([]); return y};
   ctx.font=`12px ${UI}`;
   for(const o of BRK.orders){
-    const px=o._drag??o.px, c=tvOrdCol(o), q=o.qty-o.filled, y=hline(px,c,o.type==='STP'?[6,4]:[4,4],.85);
+    const px=o._drag??o.px, c=tvOrdCol(o), q=o.qty-o.filled, y=hline(px,c,o.role==='entry'?TVDASH.order:TVDASH.exit,.9);
     if(o.role==='entry'){
       const dpx=px-o.px, cu=o.custom||{};   // pending exits move with a dragged entry
       for(const [k,v,cc,sg] of [['otp',cu.target,TVC.tp,1],['osl',cu.stop,TVC.sl,-1]]){
-        if(v==null) continue; const vp=v+dpx, yy=hline(vp,cc,[2,3],.75); if(!vis(yy)) continue;
-        const r=tvGroup(ctx,[String(q),tvUsd((vp-px)*o.side*usdTick()*q),'×'],xr,yy,cc); g.ord.push({kind:k,id:o.id,y:yy,x0:r.x0,x1:r.x1,cx0:r.cx,cx1:r.x1});
+        if(v==null) continue; const vp=v+dpx, yy=hline(vp,cc,TVDASH.exit,.9); if(!vis(yy)) continue;
+        const r=tvGroup(ctx,[String(q),tvUsd((vp-px)*o.side*usdTick()*q)],xr,yy,cc,{tip:true},g); reg(k,o.id,yy,r);
       }
       if(!vis(y)) continue;
-      const r=tvGroup(ctx,[String(q),o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell'),'×'],xr,y,c);
+      const typ=o.type==='STP'?(U?' стоп':' Stop'):o.type==='LMT'?(U?' ліміт':' Limit'):'';
+      const r=tvGroup(ctx,[String(q),(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell'))+typ],xr,y,c,{tip:true,fillQty:true},g);
       const btns=[cu.target==null&&{t:U?'ТП':'TP',c:TVC.tp,kind:'otpbtn',id:o.id},cu.stop==null&&{t:U?'СЛ':'SL',c:TVC.sl,kind:'oslbtn',id:o.id}].filter(Boolean);
       if(btns.length) tvBtns(ctx,g,btns,r.x0-6,y,true);
-      g.ord.push({kind:'order',id:o.id,y,x0:r.x0,x1:r.x1,cx0:r.cx,cx1:r.x1});
+      reg('order',o.id,y,r);
     }else{
       if(!vis(y)) continue;
       const v=BRK.q?(px-BRK.avg)*Math.sign(BRK.q)*usdTick()*q:null;
-      const r=tvGroup(ctx,[String(q),v!=null?tvUsd(v):(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')),'×'],xr,y,c);
-      g.ord.push({kind:'order',id:o.id,y,x0:r.x0,x1:r.x1,cx0:r.cx,cx1:r.x1});
+      const r=tvGroup(ctx,[String(q),v!=null?tvUsd(v):(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell'))],xr,y,c,{tip:true},g);
+      reg('order',o.id,y,r);
     }
   }
   if(BRK.q){
-    const c=BRK.q>0?TVC.buy:TVC.sell, y=hline(BRK.avg,c,[],.9,1.2);
-    if(vis(y)){const pl=posPnl(), r=tvGroup(ctx,[String(Math.abs(BRK.q)),tvUsd(pl),'×'],xr,y,c);
-      // the P&L cell coloured by sign
-      g.ord.push({kind:'pos',id:0,y,x0:r.x0,x1:r.x1,cx0:r.cx,cx1:r.x1});
-      const pill=BRK.q>0?(U?'Довга':'Long'):(U?'Коротка':'Short'); ctx.font=`500 12px ${UI}`; const pw=Math.ceil(ctx.measureText(pill).width)+18;
-      ctx.fillStyle=c; tvRect(ctx,r.x0-6-pw+.5,Math.round(y-10)+.5,pw,20,4); ctx.fill(); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText(pill,r.x0-6-pw/2,y+.5); ctx.font=`12px ${UI}`}
+    const c=BRK.q>0?TVC.buy:TVC.sell, y=hline(BRK.avg,c,TVDASH.pos,.95,1);
+    // TV: [qty filled] [P&L in green / red], no arrow
+    if(vis(y)){const pl=posPnl(), r=tvGroup(ctx,[String(Math.abs(BRK.q)),tvUsd(pl)],xr+7,y,c,{fillQty:true,vc:pl>=0?TVC.tp:TVC.sell},g); reg('pos',0,y,r)}
   }
 }
 function drawDraft(ctx,g,R,box,P){
@@ -5785,19 +5816,20 @@ function drawDraft(ctx,g,R,box,P){
   const vis=y=>y>-10&&y<pH+10, hx=Math.round(R-26)+.5, xr=hx-34;
   const usd=t=>(t*usdTick()*qn).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD';
   const hline=(p,c,dash,a)=>{const y=Math.round(yOf(p))+.5; ctx.strokeStyle=hexA(c,a); ctx.setLineDash(dash); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(R,y); ctx.stroke(); ctx.setLineDash([]); return y};
-  const yE=hline(px,cE,[4,4],.85), yT=TERM.tpOn?hline(dTp(),TVC.tp,[2,3],.75):null, yS=TERM.slOn?hline(dSl(),TVC.sl,[2,3],.75):null;
+  const yE=hline(px,cE,TVDASH.order,.85), yT=TERM.tpOn?hline(dTp(),TVC.tp,TVDASH.exit,.85):null, yS=TERM.slOn?hline(dSl(),TVC.sl,TVDASH.exit,.85):null;
+  const reg=(kind,y,r)=>g.ord.push({kind,id:0,y,x0:r.x0,x1:r.x1,cx0:r.cx<0?-9:r.cx,cx1:r.cx<0?-9:r.cx+20});
   ctx.font=`12px ${UI}`;
   // vertical connector + round handles
   const ys=[yE,yT,yS].filter(v=>v!=null);
   if(ys.length>1){ctx.strokeStyle=hexA(cE,.6); ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(hx,clamp(Math.min(...ys),0,pH)); ctx.lineTo(hx,clamp(Math.max(...ys),0,pH)); ctx.stroke(); ctx.setLineDash([])}
   const handle=(y,c,kind)=>{if(!vis(y)) return; ctx.fillStyle=TVC.bg; ctx.strokeStyle=c; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(hx,y,4.5,0,7); ctx.fill(); ctx.stroke();
     g.ord.unshift({kind,id:0,y,x0:hx-8,x1:hx+8,cx0:-9,cx1:-9,btn:true})};
-  if(yT!=null){handle(yT,TVC.tp,'dtp'); if(vis(yT)){const r=tvGroup(ctx,[String(qn),'+'+usd(TERM.tpOff),'×'],xr,yT,TVC.tp); g.ord.push({kind:'dtp',id:0,y:yT,x0:r.x0,x1:r.x1,cx0:r.cx,cx1:r.x1})}}
-  if(yS!=null){handle(yS,TVC.sl,'dsl'); if(vis(yS)){const r=tvGroup(ctx,[String(qn),'−'+usd(TERM.slOff),'×'],xr,yS,TVC.sl); g.ord.push({kind:'dsl',id:0,y:yS,x0:r.x0,x1:r.x1,cx0:r.cx,cx1:r.x1})}}
+  if(yT!=null){handle(yT,TVC.tp,'dtp'); if(vis(yT)){const r=tvGroup(ctx,[String(qn),'+'+usd(TERM.tpOff)],xr,yT,TVC.tp,{tip:true},g); reg('dtp',yT,r)}}
+  if(yS!=null){handle(yS,TVC.sl,'dsl'); if(vis(yS)){const r=tvGroup(ctx,[String(qn),'−'+usd(TERM.slOff)],xr,yS,TVC.sl,{tip:true},g); reg('dsl',yS,r)}}
   handle(yE,cE,'draft');
   if(!vis(yE)) return;
   const typ=TERM.type==='MKT'?(U?'Ринок':'Market'):TERM.type==='LMT'?(U?'Ліміт':'Limit'):(U?'Стоп':'Stop');
-  const grp=tvGroup(ctx,[String(qn),typ,'×'],xr,yE,cE); let xl=grp.x0-8;
+  const grp=tvGroup(ctx,[String(qn),typ],xr,yE,cE,{tip:true,fillQty:true},g); let xl=grp.x0-8;
   // [ТП | СЛ] for the exits not set yet: drag them up / down out of the line
   const btns=[!TERM.tpOn&&['dtpbtn',U?'ТП':'TP',TVC.tp],!TERM.slOn&&['dslbtn',U?'СЛ':'SL',TVC.sl]].filter(Boolean);
   if(btns.length){
@@ -5812,7 +5844,7 @@ function drawDraft(ctx,g,R,box,P){
   const pw=Math.ceil(ctx.measureText(side).width)+18;
   if(xl-pw>2){ctx.fillStyle=cE; tvRect(ctx,xl-pw+.5,Math.round(yE-10)+.5,pw,20,4); ctx.fill(); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText(side,xl-pw/2,yE+.5);
     g.ord.unshift({kind:'dsend',id:0,y:yE,x0:xl-pw,x1:xl,cx0:-9,cx1:-9,btn:true}); xl-=pw}   // 25.11: click the pill = send the order (like TV)
-  g.ord.push({kind:'draft',id:0,y:yE,x0:xl,x1:grp.x1,cx0:grp.cx,cx1:grp.x1});
+  g.ord.push({kind:'draft',id:0,y:yE,x0:xl,x1:grp.x1,cx0:grp.cx<0?-9:grp.cx,cx1:grp.cx<0?-9:grp.cx+20});
 }
 
 /* ---------- Account window: overview, orders, executions, journal, alerts, settings ---------- */
@@ -7996,6 +8028,8 @@ function wireCanvas(P){
     if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,p);
     if(e.pointerType==='mouse'){
       V.hover=p; if(P.S.view==='chart') P.ovDirty=true; else P.dirty=true; if(!drag) setCursor(p);
+      // 12.12: the × of a TV order label shows while the mouse is on the label: repaint when that changes
+      if(P.S.view==='chart'&&V.g&&V.g.ord){const h=V.g.ord.find(r=>!r.btn&&Math.abs(p.y-r.y)<=11&&p.x>=r.x0-26&&p.x<=r.x1+6), k=h?h.kind+':'+h.id:null; if(k!==V._hk){V._hk=k; P.dirty=true}}
       if((G.globalX||P.S.link)&&V.g&&zone(p)==='plot'){G.cross={P,t:V.g.tAt(p.x),p:V.g.pAt(p.y),link:P.S.link}; for(const Q of panes) Q.ovDirty=true}
     }
     if(pending&&pending.P===P&&(!drag||drag.z==='create')&&V.g){setPt(pending.d,pending.k,ptAt(P,p,true)); allDirty()}
