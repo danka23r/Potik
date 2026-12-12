@@ -4178,7 +4178,7 @@ const DSTY={
   vline:{color:'#b9a6e6',width:1,dash:'dashed',label:true,lock:false},
   arrow:{color:'#ffd166',width:1,dash:'solid',lock:false},
   channel:{color:'#8fd3ff',width:1,dash:'solid',fill:true,fillOp:8,mid:true,extend:false,lock:false},
-  rect:{border:'#c4b2ee',fill:'#c4b2ee',fillOp:20,width:1,behind:true,lock:false},
+  rect:{border:'#c4b2ee',fill:'#c4b2ee',fillOp:20,width:1,behind:true,lock:false,showBorder:true},
   ellipse:{border:'#c4b2ee',fill:'#c4b2ee',fillOp:10,width:1,lock:false},
   brush:{color:'#ffd166',width:2,lock:false},
   text:{text:'Note',color:'#ffffff',size:13,bold:false,bg:true,bgCol:'#1a1520',border:'#5a2f68',lock:false},
@@ -4197,7 +4197,7 @@ const DFIELDS={
   trend:[...LNF,['extend','Extend right','bool']],ray:LNF,xline:LNF,arrow:LNF,
   hline:[...LNF,['label','Price label','bool']],hray:[...LNF,['label','Price label','bool']],vline:[...LNF,['label','Time label','bool']],
   channel:[...LNF,['fill','Fill','bool'],['fillOp','Fill opacity %','range',0,60,1],['mid','Middle line','bool'],['extend','Extend right','bool']],
-  rect:[['border','Border color','color'],['width','Border width','num',.5,6,.5],['fill','Fill color','color'],['fillOp','Fill opacity %','range',0,100,1],['behind','Behind the bars (footprint stays readable)','bool']],
+  rect:[['showBorder','Border (off = only the fill inside) · Рамка','bool'],['border','Border color','color'],['width','Border width','num',.5,6,.5],['fill','Fill color','color'],['fillOp','Fill opacity %','range',0,100,1],['behind','Behind the bars (footprint stays readable)','bool']],
   ellipse:[['border','Border color','color'],['width','Border width','num',.5,6,.5],['fill','Fill color','color'],['fillOp','Fill opacity %','range',0,80,1]],
   brush:[['color','Color','color'],['width','Width','num',.5,10,.5]],
   text:[['text','Text','textarea'],['color','Text color','color'],['size','Size','num',8,40,1],['bold','Bold','bool'],['bg','Box (callout)','bool'],['bgCol','Box color','color'],['border','Border color','color']],
@@ -4397,7 +4397,7 @@ function drawDrawings0(ctx,g,P,ph){
       if(st.mid){stroke(hexA(st.color,.6),1,'dashed'); seg(linePts(X(a),(Y(a)+Y(a2))/2,X(b),(Y(b)+Y(b2))/2,m))} break}
     case 'rect':{const x=X(d.a),x2=X(d.b),y=Y(d.a),y2=Y(d.b);
       if(st.behind===false){ctx.fillStyle=hexA(st.fill,st.fillOp/100); ctx.fillRect(Math.min(x,x2),Math.min(y,y2),Math.abs(x2-x),Math.abs(y2-y))}
-      ctx.setLineDash([]); ctx.strokeStyle=st.border; ctx.lineWidth=st.width; ctx.strokeRect(Math.round(Math.min(x,x2))+.5,Math.round(Math.min(y,y2))+.5,Math.round(Math.abs(x2-x)),Math.round(Math.abs(y2-y))); break}
+      if(st.showBorder!==false){ctx.setLineDash([]); ctx.strokeStyle=st.border; ctx.lineWidth=st.width; ctx.strokeRect(Math.round(Math.min(x,x2))+.5,Math.round(Math.min(y,y2))+.5,Math.round(Math.abs(x2-x)),Math.round(Math.abs(y2-y)))} break}
     case 'ellipse':{const x=X(d.a),x2=X(d.b),y=Y(d.a),y2=Y(d.b); ctx.beginPath(); ctx.ellipse((x+x2)/2,(y+y2)/2,Math.max(1,Math.abs(x2-x)/2),Math.max(1,Math.abs(y2-y)/2),0,0,6.2832);
       ctx.fillStyle=hexA(st.fill,st.fillOp/100); ctx.fill(); ctx.setLineDash([]); ctx.strokeStyle=st.border; ctx.lineWidth=st.width; ctx.stroke(); break}
     case 'brush':{stroke(st.color,st.width,'solid'); ctx.lineJoin=ctx.lineCap='round'; polyline(ctx,d.pts.map(q=>[X(q),Y(q)])); ctx.lineJoin='miter'; ctx.lineCap='butt'; break}
@@ -5445,7 +5445,10 @@ function openDrawingSettings(d){
   UNDO_PREV=ser(DR);
   openDialog(d.name||TNAME[d.type],body=>{
     const f=el_('div','fields'); body.appendChild(f);
-    let snap=false; buildFields(f,DFIELDS[d.type],d.st,()=>{if(!snap){snap=true; UNDO.push(UNDO_PREV); REDO.length=0} save(); allDirty()});
+    let snap=false; buildFields(f,DFIELDS[d.type],d.st,()=>{if(!snap){snap=true; UNDO.push(UNDO_PREV); REDO.length=0}
+      // 12.12 (user: «якщо з границями — всі наступні квадрати з границями, якщо без — без»): the border switch becomes the default for new rectangles
+      if(d.type==='rect'){DDEF.rect={...(DDEF.rect||{}),showBorder:d.st.showBorder!==false}; try{localStorage.setItem('potik.drawdefaults',JSON.stringify(DDEF))}catch(e){}}
+      save(); allDirty()});
     const wr=el_('label','frow'), ws_=el_('select'); [['','All windows'],...panes.map((Q,i)=>[Q.S.uid,'Window '+(i+1)])].forEach(([v,t])=>{const o=el_('option',null,t); o.value=v; ws_.appendChild(o)}); ws_.value=d.win||'';
     ws_.addEventListener('change',()=>{d.win=ws_.value||undefined; save(); allDirty()}); wr.append(el_('span','flab','Show in'),ws_); f.appendChild(wr);
     const nr=el_('label','frow'), nm=el_('input'); nm.type='text'; nm.maxLength=40; nm.value=d.name||''; nm.placeholder=TNAME[d.type]; nm.addEventListener('change',()=>{d.name=nm.value.trim(); save()}); nr.append(el_('span','flab','Name'),nm); f.appendChild(nr);
