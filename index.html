@@ -727,8 +727,8 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
       <button type="button" class="hbtn hic" id="tbeye" title="Show the drawing toolbar" aria-label="Show the drawing toolbar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button type="button" class="hbtn" id="clrb" hidden title="Colours: the theme and every colour in one place">Colours</button>
       <button type="button" class="hbtn hic" id="indb" title="Indicators on this chart" aria-label="Indicators on this chart" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15.5l3.5-4 3 2.5L14 7l3 4 4-3"/><path d="M3 20.5h18" opacity=".55"/></svg></button>
-      <button type="button" class="hbtn hic" id="archb" title="Архів тіків: переглянути збережений день" aria-label="Tick archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10"/><path d="M10 12.5h4"/></svg></button>
-      <button type="button" class="hbtn hic" id="setupb" title="Setup alerts: HVN / LVN / VWAP + footprint absorption" aria-label="Setup alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg></button>
+      <button type="button" class="hbtn hic" id="archb" hidden title="Архів тіків: переглянути збережений день" aria-label="Tick archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10"/><path d="M10 12.5h4"/></svg></button>
+      <button type="button" class="hbtn hic" id="setupb" hidden title="Setup alerts: HVN / LVN / VWAP + footprint absorption" aria-label="Setup alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg></button>
       <button type="button" class="hbtn hic" id="termb" title="Terminal: buy / sell" aria-label="Terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19V6M4 9l3-3 3 3M17 5v13M14 15l3 3 3-3"/></svg></button>
       <button type="button" class="hbtn hic" id="addwin" title="Add a chart to this screen" aria-label="Add a chart to this screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="3.5" y="5.5" width="8" height="13" rx="1.5"/><rect x="13.5" y="5.5" width="7" height="13" rx="1.5" stroke-dasharray="2 1.7"/><path d="M17 9.8v4.4M14.8 12h4.4" stroke-linecap="round"/></svg></button>
       <button type="button" class="hbtn hic" id="setb" title="Settings: every tool in one place" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.6h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.8l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.8L4.5 9l1.7-2.9 2.3.8 1.6-.9z"/><circle cx="12" cy="12" r="2.7"/></svg></button>
@@ -4340,7 +4340,9 @@ function handlesOf(d,g){
   if(ONE.has(d.type)) return [['a',X(d.a),Y(d.a)]];
   if(d.type==='rect'||d.type==='ellipse'){const xa=X(d.a),xb=X(d.b),ya=Y(d.a),yb=Y(d.b), xm=(xa+xb)/2, ym=(ya+yb)/2; return [['a',xa,ya],['b',xb,yb],['ab',xa,yb],['ba',xb,ya],['xa',xa,ym],['xb',xb,ym],['ya',xm,ya],['yb',xm,yb]]}   // corners + sides (TradingView)
   if(d.type==='measure'){const xa=X(d.a),xb=X(d.b),ya=Y(d.a),yb=Y(d.b); return [['a',xa,ya],['b',xb,yb],['ab',xa,yb],['ba',xb,ya]]}
-  if(d.type==='vprof'){const y=d._hi!=null?g.yOf(d._hi)-g.tp/2:Y(d.a); return d.st.mode==='live'?[['a',X(d.a),y]]:[['a',X(d.a),y],['b',X(d.b),y]]}
+  if(d.type==='vprof'){const b=vpBox(d,g); if(!b){const y=Y(d.a); return d.st.mode==='live'?[['a',X(d.a),y]]:[['a',X(d.a),y],['b',X(d.b),y]]}
+    const xa=X(d.a), right=xa<=b[0]+1?b[2]:b[0];   // 12.12 (user): a ball on every corner
+    return d.st.mode==='live'?[['a',xa,b[1]],['a2',xa,b[3]]]:[['a',xa,b[1]],['a2',xa,b[3]],['b',right,b[1]],['b2',right,b[3]]]}
   if(d.type==='long'||d.type==='short'){const x0=g.xAt(d.t0),x1=g.xAt(d.t1),ye=g.yOf(d.entry),yt=g.yOf(d.target),ys=g.yOf(d.stop);
     return [['move',x0,ye],['top',x0,Math.min(yt,ys)],['bot',x0,Math.max(yt,ys)],['w',x1,ye]]}
   if(d.a&&d.b) return [['a',X(d.a),Y(d.a)],['b',X(d.b),Y(d.b)]];
@@ -4546,6 +4548,13 @@ function posZones(ctx,g,d,st){
   if(xE>xIn){ctx.fillStyle=hexA(good?st.tgt:st.stp,op*.45); ctx.fillRect(Math.round(xIn),Math.round(Math.min(ye,yN)),Math.round(xE-xIn),Math.round(Math.abs(yN-ye)))}
 }
 function lockIcon(ctx,x,y){ctx.fillStyle='#000'; ctx.fillRect(x-7,y-7,14,14); ctx.strokeStyle='#efe9f5'; ctx.lineWidth=1.3; ctx.strokeRect(x-4.5,y-1,9,6.5); ctx.beginPath(); ctx.arc(x,y-1,3,Math.PI,0); ctx.stroke()}
+// 12.12: the box of a range volume profile on a chart, as drawn: [x0, top, x1, bottom] (null before it has data)
+function vpBox(d,g){
+  if(d._hi==null||d._lo==null) return null;
+  const st=d.st, tEnd=st.mode==='live'?Math.max(sim.t,d.a.t+1):Math.min(d.b.t,Math.max(sim.t,d.a.t+1));
+  const xa=g.xAt(d.a.t), xb=st.mode==='live'?Math.max(g.xAt(tEnd),xa+40):Math.min(g.xAt(tEnd),g.xAt(sim.t));
+  return [Math.min(xa,xb),g.yOf(d._hi)-g.tp/2,Math.max(xa,xb),g.yOf(d._lo)+g.tp/2];
+}
 function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy; let t=l?((px-x1)*dx+(py-y1)*dy)/l:0; t=clamp(t,0,1); return Math.hypot(px-(x1+t*dx),py-(y1+t*dy))}
 const nearEdge=(p,b,E)=>p.x>=b[0]-E&&p.x<=b[2]+E&&p.y>=b[1]-E&&p.y<=b[3]+E&&(Math.abs(p.x-b[0])<=E||Math.abs(p.x-b[2])<=E||Math.abs(p.y-b[1])<=E||Math.abs(p.y-b[3])<=E);
 function hitTest(P,p){
@@ -4553,9 +4562,8 @@ function hitTest(P,p){
   for(const sel of selected()) if(visibleIn(sel,P)) for(const [h,x,y] of handlesOf(sel,g)) if(Math.hypot(p.x-x,p.y-y)<=8) return {d:sel,h};
   for(let i=DR.length-1;i>=0;i--){
     const d=DR[i]; if(!visibleIn(d,P)) continue;
-    if(d.type==='vprof'&&d._hi!=null){
-      const x=g.xAt(d.a.t),x2=g.xAt(d.b.t), y=g.yOf(d._hi), y2=g.yOf(d._lo), xb=d.st.mode==='live'?Math.max(g.xAt(sim.t),x+40):x2;
-      if(p.x>=Math.min(x,xb)-4&&p.x<=Math.max(x,xb)+4&&p.y>=Math.min(y,y2)-6&&p.y<=Math.max(y,y2)+6) return {d,h:'body'}; continue}
+    // 12.12 (user: «щоб він не рухався, коли я всередину натискаю»): a range profile moves only by its border
+    if(d.type==='vprof'&&d._hi!=null){const b=vpBox(d,g); if(b&&nearEdge(p,b,5)) return {d,h:'body'}; continue}
     // 18.11 (user: «квадрат рухається лише коли наводжусь на його границі; так само з позиціями»): inside them the chart gets the mouse
     if(d.type==='long'||d.type==='short'){const x=g.xAt(d.t0),x2=g.xAt(d.t1),ys=[g.yOf(d.target),g.yOf(d.stop)];
       if(nearEdge(p,[Math.min(x,x2),Math.min(...ys),Math.max(x,x2),Math.max(...ys)],5)||(p.x>=Math.min(x,x2)-5&&p.x<=Math.max(x,x2)+5&&Math.abs(p.y-g.yOf(d.entry))<=5)) return {d,h:'body'}; continue}
@@ -4587,7 +4595,7 @@ function applyEdit(P,e,p){
     if(d.type==='vprof') d._vpE=1;
     if(e.h==='body'||e.h==='move'){Object.assign(d,JSON.parse(JSON.stringify(o))); shiftDrawing(d,dt,d.type==='vline'?0:dp); continue}
     if(e.h[0]==='p'&&d.pts){d.pts[+e.h.slice(1)]=pt; continue}
-    if(e.h==='a') d.a=d.type==='vprof'?{t:pt.t,p:o.a.p}:pt; else if(e.h==='b') d.b=d.type==='vprof'?{t:pt.t,p:o.b.p}:pt;
+    if(e.h==='a'||e.h==='a2') d.a=d.type==='vprof'?{t:pt.t,p:o.a.p}:pt; else if(e.h==='b'||e.h==='b2') d.b=d.type==='vprof'?{t:pt.t,p:o.b.p}:pt;
     else if(e.h==='ab'){d.a={t:pt.t,p:o.a.p}; d.b={t:o.b.t,p:pt.p}}
     else if(e.h==='ba'){d.b={t:pt.t,p:o.b.p}; d.a={t:o.a.t,p:pt.p}}
     else if(e.h==='xa') d.a={t:pt.t,p:o.a.p}; else if(e.h==='xb') d.b={t:pt.t,p:o.b.p};
@@ -5193,6 +5201,10 @@ function openSettings(P0,focus){
       sec(host,'Controls');
       link(host,'Hotkeys',()=>{st.sub='hk'; render()});
       link(host,'Data & instrument',()=>{st.sub='data'; render()},'Binance, instrument, days of history');
+      // 12.12 (user: «прибери ці 2 штуки з панелі, кудись в налаштування»): the setup bot and the tick archive live here now
+      sec(host,LANG==='uk'?'Бот і архів':'Bot & archive');
+      link(host,LANG==='uk'?'Сповіщення про сетапи':'Setup alerts',()=>openSetups(),LANG==='uk'?'Бот: зони HVN / LVN / VWAP + поглинання, Telegram':'Bot: HVN / LVN / VWAP zones + absorption, Telegram');
+      link(host,LANG==='uk'?'Архів тіків':'Tick archive',()=>openArchive(),LANG==='uk'?'Збережені дні з PotikBridge: переглянути будь-який день':'Days saved by PotikBridge: open any day');
       sec(host,'Saved settings');
       link(host,'Backups',()=>{st.sub='backup'; render()},'Snapshots every 5 minutes, recently deleted');
       const f2=el_('div','fields'); host.appendChild(f2); const bo={journal:true,replace:false};
