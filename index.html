@@ -6097,8 +6097,15 @@ async function jKv(store,op,k,v){const d=await jIdb(); return new Promise(res=>{
   const q=op==='get'?s.get(k):op==='keys'?s.getAllKeys():op==='del'?s.delete(k):s.put(v,k); q.onsuccess=()=>res(op==='put'||op==='del'?true:q.result); q.onerror=()=>res(null)})}
 const jrnLocalDate=ms=>{const d=new Date(ms); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 // a chart window built off screen from the trading chart's settings; mod changes the copy
-function jrnPane(mod){
-  const src=tradePane()||panes.find(isChartP); const c=JSON.parse(JSON.stringify(src?paneCfg(src):{bt:'1m'}));
+// 14.12 (user: «фото мають виглядати як мій графік»): the pictures copy a window of his own — the footprint ones from his chart that
+// shows the footprint, the day / zoom ones from a chart without it (candles); a symbol other than the trade's is skipped
+function jrnSrc(fp){
+  const ch=panes.filter(P=>P.S.view==='chart'), on=P=>!!(P.S.ind.fp&&P.S.ind.fp.on), tp=tradePane();
+  const pick=L=>L.find(P=>P===tp)||L.find(P=>P===active)||L[0];
+  return pick(ch.filter(P=>on(P)===fp))||tp||ch[0]||null;
+}
+function jrnPane(mod,fp){
+  const src=jrnSrc(!!fp); const c=JSON.parse(JSON.stringify(src?paneCfg(src):{bt:'1m'}));
   Object.assign(c,{view:'chart',dom:false,float:null,min:false,bt:'1m'}); c.ind=c.ind||{}; mod(c.ind); return makePane(c);
 }
 // draws bars a..b (inclusive) across the plot; two passes, the second with the real right edge R
@@ -6123,9 +6130,9 @@ function jrnShots(r){
     out.push({name:'Day',data:jpg(jrnDraw(P,da,db,W,H))});
     P=jrnPane(I=>{I.fp={...(I.fp||{}),on:false}; I.prof={...(I.prof||{}),on:true}; I.vwap={...(I.vwap||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:false}});
     out.push({name:'Zoom',data:jpg(jrnDraw(P,Math.max(da,i0-60),Math.min(B.length-1,i1+30),W,H))});
-    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true,lod:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:true}});
+    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true,lod:true}; I.cvd={...(I.cvd||{}),on:true}},true);
     {const F=P.S.ind.fp, n=Math.max(i1-i0+20,46), [a,b]=span(n,mid); P.S.ind.fp.minBar=Math.max(F.minBar||60,(W-76)/n+2); out.push({name:'CVD',data:jpg(jrnDraw(P,a,b,W,H))})}
-    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:true}});
+    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}},true);
     {const F=P.S.ind.fp, n=Math.max(12,Math.min(26,i1-i0+10)), [a,b]=span(n,mid); F.minBar=Math.min(F.minBar||60,(W-76)/n-1); out.push({name:'Prints',data:jpg(jrnDraw(P,a,b,W,H,F.minBar))})}
   }catch(e){console.warn('journal shots',e)}
   return out;
@@ -6148,7 +6155,7 @@ async function jrnCapture(key,r){
   const rec={v:1,id:'potik-'+String(a.id).replace(/[^\w.-]/g,'_')+'-'+r.ms0+'-'+r.ms1,source:'Potik',account:{id:a.id,name:a.name||a.id},
     symbol:DCFG.sym,contract:TAB_SYM||SYM,side:r.side>0?'long':'short',qty:r.maxQ,entry:px(r.entry),exit:px(r.exit),
     ticks:+((r.exit-r.entry)*r.side).toFixed(2),pnl:+r.pnl.toFixed(2),usdTick:usdTick(),t0:r.ms0,t1:r.ms1,date:jrnLocalDate(r.ms0),
-    shots:jrnShots(r)};
+    rev:Date.now(),shots:jrnShots(r)};
   await jKv('q','put',rec.id,rec); jrnFlush(false);
 }
 // writes the waiting trades into the folder; ask=true only from a click (Chrome asks the user then)
@@ -6183,7 +6190,8 @@ function jrnManual(T){
   const t0=msToT(ms0), t1=msToT(ms1); if(t0==null||t1==null){toast(U?'Цього дня немає в даних графіка':'That day is not in the chart data','sell'); return}
   const e=Math.round(p0/TICK), x=Math.round(p1/TICK), pnl=(x-e)*side*qty*usdTick();
   const base={sym:DCFG.sym,acc:LV.acc,id:0,type:'',role:'',comm:0,manual:true};
-  LV.fills.push({...base,t:t0,ms:ms0,side,qty,px:e,pnl:0},{...base,t:t1,ms:ms1,side:-side,qty,px:x,pnl});
+  const has=(ms,sd)=>LV.fills.some(f=>f.ms===ms&&f.side===sd&&f.acc===LV.acc);   // typed again (to re-make the pictures): the fills are there already
+  if(!has(ms0,side)) LV.fills.push({...base,t:t0,ms:ms0,side,qty,px:e,pnl:0}); if(!has(ms1,-side)) LV.fills.push({...base,t:t1,ms:ms1,side:-side,qty,px:x,pnl});
   LV.fills.sort((a,b)=>(a.ms||0)-(b.ms||0)); saveFills(); brkChanged();
   const key=LV.acc+'|'+DCFG.sym+'|'+ms0+'|'+ms1; JRN_DONE.delete(key);
   jrnCapture(key,{side,maxQ:qty,entry:e,exit:x,pnl,t0,t1,ms0,ms1});
