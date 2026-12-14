@@ -175,7 +175,11 @@ button{background:none;border:0;cursor:pointer}
 .term .tmhist{max-height:260px;overflow-y:auto;scrollbar-width:thin}
 .term .tmj{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;padding-top:8px;border-top:1px solid #222428;font-size:12px}
 .term .tmjb{height:24px;padding:0 10px;border-radius:6px;border:1px solid #2b2e33;background:#1a1c1f;color:#e3e5e8;cursor:pointer;font-size:12px}.term .tmjb:hover{border-color:#4a4e56}
-.term .tmjb.need{border-color:#f7a21b;color:#f7a21b}.term .tmjs{color:#979ca5;font-size:11.5px;flex-basis:100%}.term .tmjs.bad{color:#f23645}
+.term .tmjb.need{border-color:#f7a21b;color:#f7a21b}
+.term .tmjf{flex-basis:100%;display:flex;flex-direction:column;gap:8px;padding:8px 0 2px}.term .tmjg{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.term .tmjg label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#979ca5;min-width:0}.term .tmjg .tmjd{grid-column:1/3}
+.term .tmjg input,.term .tmjg select{width:100%;min-width:0;box-sizing:border-box;height:28px;padding:0 8px;border-radius:6px;border:1px solid #2b2e33;background:#131417;color:#e3e5e8;font:inherit;font-size:12.5px;color-scheme:dark}
+.term .tmjh{font-size:11px;color:#979ca5;line-height:1.4}.term .tmjs{color:#979ca5;font-size:11.5px;flex-basis:100%}.term .tmjs.bad{color:#f23645}
 .term .tmt{display:grid;grid-template-columns:58px 1fr auto;column-gap:8px;row-gap:1px;padding:5px 0;border-top:1px solid #222428;font-size:12px;font-variant-numeric:tabular-nums}
 .term .tmt .tt{color:#979ca5;font-size:11px}.term .tmt .ts{font-weight:500}.term .tmt .ts.b{color:#2962ff}.term .tmt .ts.s{color:#f23645}
 .term .tmt .tp{text-align:right;font-weight:500}.term .tmt .tx{grid-column:2/4;color:#979ca5;font-size:11px}
@@ -5805,13 +5809,26 @@ function buildTerm(P){
 <div class="tmacts"><button type="button" data-a="flat" title="Shift F">${U?'Закрити':'Flatten'}</button><button type="button" data-a="rev" title="Shift R">${U?'Розвернути':'Reverse'}</button><button type="button" data-a="cxl" title="Shift X">${U?'Скас. всі':'Cancel all'}</button></div>
 <div class="tmoh">${U?'Робочі ордери':'Working orders'}</div><div class="tmords"></div>
 <div class="tmoh tmhh"><span>${U?'Історія угод':'Trade history'}</span><b class="tmhs"></b></div><div class="tmhist"></div>
-<div class="tmj"><label class="tmsw"><input type="checkbox" class="tmjon"><span>${U?'Авто-журнал з фото':'Auto-journal with pictures'}</span></label><button type="button" data-a="jdir" class="tmjb"></button><span class="tmjs"></span></div>
+<div class="tmj"><label class="tmsw"><input type="checkbox" class="tmjon"><span>${U?'Авто-журнал з фото':'Auto-journal with pictures'}</span></label><button type="button" data-a="jdir" class="tmjb"></button><span class="tmjs"></span>
+<button type="button" data-a="jman" class="tmjb tmjm">${U?'+ Угода вручну':'+ Add a trade by hand'}</button>
+<div class="tmjf" hidden><div class="tmjg">
+<label>${U?'Сторона':'Side'}<select data-j="side"><option value="-1">${U?'Шорт':'Short'}</option><option value="1">${U?'Лонг':'Long'}</option></select></label>
+<label>${U?'Контракти':'Contracts'}<input data-j="qty" inputmode="numeric" value="1"></label>
+<label>${U?'Ціна входу':'Entry price'}<input data-j="px0" inputmode="decimal"></label>
+<label>${U?'Ціна виходу':'Exit price'}<input data-j="px1" inputmode="decimal"></label>
+<label>${U?'Час входу':'Entry time'}<input data-j="tm0" type="time" step="1"></label>
+<label>${U?'Час виходу':'Exit time'}<input data-j="tm1" type="time" step="1"></label>
+<label class="tmjd">${U?'Дата':'Date'}<input data-j="day" type="date"></label></div>
+<div class="tmjh">${U?'Угода з’явиться на графіку (стрілки + пунктир), а в журнал піде з 4 фото. Час — як на твоєму годиннику.':'The trade shows on the chart (arrows + dashed line) and goes to the journal with 4 pictures. Times as on your clock.'}</div>
+<button type="button" data-a="jadd" class="tmjb need">${U?'Додати на графік і в журнал':'Add to the chart and the journal'}</button></div></div>
 <label class="tmcfm"><input type="checkbox" class="tmcfmc"><span>${U?'Підтверджувати кожен справжній ордер':'Confirm every real order'}</span></label>`;
   const q=s=>T.querySelector(s), num=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isFinite(n)?n:null};
   T.addEventListener('click',e=>{
     const b=e.target.closest('button'); if(!b) return;
     if(b.dataset.mode){setLiveMode(b.dataset.mode); termSet({}); return}
     if(b.dataset.a==='retry'){lvClose(); lvConnect(); termDirty(); return}
+    if(b.dataset.a==='jman'){const f=T.querySelector('.tmjf'); f.hidden=!f.hidden; const d=T.querySelector('[data-j=day]'); if(!d.value) d.value=jrnLocalDate(Date.now()); return}
+    if(b.dataset.a==='jadd'){jrnManual(T); return}
     if(b.dataset.a==='jdir'){if(JRN.dir&&JRN.perm!=='granted') jrnFlush(true); else jrnPick(); return}
     if(b.dataset.side){termSet({side:+b.dataset.side,px:null}); return}   // the draft starts at the current market each time
     if(b.dataset.type){termSet({type:b.dataset.type,px:null}); return}
@@ -6152,6 +6169,25 @@ async function jrnFlush(ask){
     JRN.pend=((await jKv('q','keys'))||[]).length; JRN.err='';
   }catch(e){JRN.err=String(e&&e.message||e); console.warn('journal',e)}
   finally{JRN.busy=false; termDirty()}
+}
+// 14.12 (user: «нехай запише сьогоднішню угоду, фото нехай зробить сам»): a trade typed by hand — its two fills go on the chart
+// like Quantower's (saved, arrows + dashed line), and it goes to the journal at once with the four pictures
+function jrnManual(T){
+  const g=k=>T.querySelector(`[data-j="${k}"]`).value.trim(), num=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isFinite(n)?n:null};
+  const side=+g('side')||-1, qty=Math.round(num(g('qty'))||0), p0=num(g('px0')), p1=num(g('px1')), day=g('day')||jrnLocalDate(Date.now());
+  const at=t=>{if(!/^\d{1,2}:\d{2}(:\d{2})?$/.test(t)) return null; const [y,m,d]=day.split('-').map(Number), [h,mi,se]=t.split(':').map(Number); return new Date(y,m-1,d,h,mi,se||0).getTime()};
+  const ms0=at(g('tm0')), ms1=at(g('tm1')), U=LANG==='uk';
+  if(LV.mode!=='qt'||!LV.acc){toast(U?'Спершу перемкни термінал на Quantower і вибери рахунок':'Switch the terminal to Quantower and pick the account first','sell'); return}
+  if(!(qty>=1)||p0==null||p1==null||ms0==null||ms1==null){toast(U?'Заповни всі поля':'Fill in every field','sell'); return}
+  if(ms1<ms0){toast(U?'Час виходу раніше за вхід':'The exit is before the entry','sell'); return}
+  const t0=msToT(ms0), t1=msToT(ms1); if(t0==null||t1==null){toast(U?'Цього дня немає в даних графіка':'That day is not in the chart data','sell'); return}
+  const e=Math.round(p0/TICK), x=Math.round(p1/TICK), pnl=(x-e)*side*qty*usdTick();
+  const base={sym:DCFG.sym,acc:LV.acc,id:0,type:'',role:'',comm:0,manual:true};
+  LV.fills.push({...base,t:t0,ms:ms0,side,qty,px:e,pnl:0},{...base,t:t1,ms:ms1,side:-side,qty,px:x,pnl});
+  LV.fills.sort((a,b)=>(a.ms||0)-(b.ms||0)); saveFills(); brkChanged();
+  const key=LV.acc+'|'+DCFG.sym+'|'+ms0+'|'+ms1; JRN_DONE.delete(key);
+  jrnCapture(key,{side,maxQ:qty,entry:e,exit:x,pnl,t0,t1,ms0,ms1});
+  T.querySelector('.tmjf').hidden=true; toast(U?'Угоду додано, фото робляться…':'Trade added, taking the pictures…','info'); termDirty();
 }
 async function jrnPick(){
   if(!window.showDirectoryPicker){toast(lvT('This browser cannot write to a folder: use Chrome or Edge','Цей браузер не вміє писати в папку: відкрий Потік у Chrome або Edge'),'sell'); return}
