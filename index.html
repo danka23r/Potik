@@ -1345,7 +1345,7 @@ const saveAlerts=()=>{try{localStorage.setItem('potik.alerts.v1',JSON.stringify(
 const ALOG=[];
 const BRK={on:false,q:0,avg:0,orders:[],hist:[],fills:[],brk:[],nid:1,round:null,dayBal:0,ver:0};
 const usdTick=()=>INS.usd;   // $ per tick of the instrument
-const bestBid=()=>BK.bid, bestAsk=()=>BK.bid+1;
+const bestBid=()=>BK.bid, bestAsk=()=>LV.mode==='qt'&&FEED.qt&&FEED.ask>BK.bid&&FEED.ask-BK.bid<50?FEED.ask:BK.bid+1;   // live: the real ask from the Quantower feed when it has one
 const sideTxt=s=>s>0?'Buy':'Sell';
 function brkChanged(){BRK.ver++; allDirty()}
 function retire(o){const i=BRK.orders.indexOf(o); if(i>=0) BRK.orders.splice(i,1); BRK.hist.push(o); if(BRK.hist.length>300) BRK.hist.shift()}
@@ -1373,10 +1373,11 @@ function fillOrder(o,k,px,t){
   k=Math.min(k,o.qty-o.filled); if(k<=0) return;
   o.avgFill=(o.avgFill*o.filled+px*k)/(o.filled+k); o.filled+=k;
   const comm=ACC.commission*k; ACC.balance-=comm;
+  const q0=BRK.q, opened=q0&&Math.sign(q0)!==o.side?Math.max(0,k-Math.abs(q0)):k;   // 13.12: an entry that reverses a position brackets only the new part
   const pnl=applyFill(o.side,k,px,t,comm);
   BRK.fills.push({t,side:o.side,qty:k,px,id:o.id,type:o.type,role:o.role,pnl,comm}); if(BRK.fills.length>1000) BRK.fills.shift();
   if(o.filled>=o.qty){o.status='filled'; retire(o)}
-  if(o.role==='entry'&&(o.atm>0||o.custom)) bracketOnEntry(o,k);
+  if(o.role==='entry'&&(o.atm>0||o.custom)){if(opened>0) bracketOnEntry(o,opened)}
   else if(o.role==='tp'||o.role==='sl') bracketOnExit(o,k);
   if(BRK.q===0) cancelBracketOrders();
   if(BRK.on){toast(`${o.side>0?'Bought':'Sold'} ${k} @ ${fP(px)}${o.role==='sl'?' · stop':o.role==='tp'?' · target':''}${pnl?` · ${pnl>0?'+':''}$${pnl.toFixed(0)}`:''}`,o.side>0?'buy':'sell'); beep(o.side>0?660:520)}
@@ -1719,11 +1720,13 @@ function openSetups(){
     paint(); const tm=setInterval(paint,2000);
   });
 }
-function alertTrade(size,side,px){for(const a of ALERTS) if(a.on&&a.kind==='big'&&size>=a.value&&(a.op==='any'||(a.op==='buy')===(side>0))&&sim.t-(a.fired||-1e9)>2) alertFire(a,`${sideTxt(side)} print ${size} @ ${fP(px)}`)}
+function alertTrade(size,side,px){for(const a of ALERTS) if(a.on&&a.kind==='big'&&size>=a.value&&(a.op==='any'||(a.op==='buy')===(side>0))&&alertCool(a,2)) alertFire(a,`${sideTxt(side)} print ${size} @ ${fP(px)}`)}
 let alPrev=null, alSec=0, alBars=0;
+// 13.12: a «fired» time later than now (saved yesterday, or before a replay rewind / an earlier session) no longer blocks the alert
+function alertCool(a,sec){const f=a.fired||-1e9; return f>sim.t||sim.t-f>sec}
 function alertTick(){
   if(!ALERTS.length){alPrev=D.last; alBars=D.m1.length; return}
-  const px=D.last, prev=alPrev??px, cool=a=>sim.t-(a.fired||-1e9)>ALERT_COOL;
+  const px=D.last, prev=alPrev??px, cool=a=>alertCool(a,ALERT_COOL);
   for(const a of ALERTS){
     if(!a.on||!cool(a)) continue;
     if(a.kind==='price'){if(a.sym&&a.sym!==DCFG.sym) continue; const v=Math.round(a.value/TICK); if((a.op!=='below'&&prev<v&&px>=v)||(a.op!=='above'&&prev>v&&px<=v)) alertFire(a,`Price ${px>prev?'crossed above':'crossed below'} ${fP(v)}`)}
@@ -1749,8 +1752,9 @@ function addAlert(spec){if(spec.kind==='price'&&!spec.sym) spec={...spec,sym:DCF
    falls back to the simulator: when the bridge is not there, an order is refused with a message. Orders are confirmed in a dialog
    (LV.confirm, on by default). The bridge itself refuses everything unless «Allow trading from Potik» is on, and caps contracts per order. */
 const LV={mode:'sim',acc:null,confirm:true,ws:null,st:'off',state:null,snap:null,rid:1,pend:new Map(),ids:new Map(),objs:new Map(),nid:1e6,
-  timer:null,msg:'',res:null,sim:null,fills:[],pnl:0,bal:null,cur:'USD',ver:0};
+  timer:null,msg:'',res:null,sim:null,fills:[],pnl:0,bal:null,cur:'USD',ver:0,seen:0,last:null};
 try{const o=JSON.parse(localStorage.getItem('potik.live.v1')||'null')||{}; if(o.mode==='qt') LV.mode='qt'; if(o.acc) LV.acc=o.acc; if(o.confirm===false) LV.confirm=false}catch(e){}
+if(LV.mode==='qt'){LV.sim={orders:[],q:0,avg:0,brk:[],round:null,fills:BRK.fills}; BRK.fills=LV.fills}   // started in Quantower mode: the chart shows the real fills, like setLiveMode
 const saveLive=()=>{try{localStorage.setItem('potik.live.v1',JSON.stringify({mode:LV.mode,acc:LV.acc,confirm:LV.confirm}))}catch(e){}};
 const liveMode=()=>LV.mode==='qt';
 const lvU=()=>typeof LANG!=='undefined'&&LANG==='uk';
@@ -1761,8 +1765,13 @@ const lvAcc=()=>lvAccs().find(a=>a.id===LV.acc)||null;
 function lvBlock(){
   if(DCFG.src!=='qt') return lvT('The chart shows another data source. Trading through Quantower needs Data → Quantower.','Графік показує інше джерело даних. Для торгівлі через Quantower обери Дані → Quantower.');
   if(IN_CLAUDE) return lvT('This copy of Potik cannot reach Quantower. Open Potik on the site.','Ця копія Потоку не бачить Quantower. Відкрий Потік на сайті.');
+  if(typeof RP!=='undefined'&&RP.on) return lvT('Replay is on. Real orders are not sent from a replay.','Увімкнено реплей. З реплею справжні ордери не відправляються.');
+  if(typeof FEED==='undefined'||!FEED.qt||!FEED.live||FEED.closed||FEED.status==='closed') return lvT('The chart is not getting live data from Quantower (saved history or the data stopped). Reload Potik when Quantower streams again.','Графік не отримує живі дані з Quantower (збережена історія або дані зупинились). Перезавантаж Потік, коли Quantower знову передає дані.');
   if(LV.st!=='up') return lvT('PotikBridge is not answering. In Quantower: Strategies manager → PotikBridge → Run.','PotikBridge не відповідає. У Quantower: Strategies manager → PotikBridge → Run.');
   const s=LV.state; if(!s) return lvT('Waiting for PotikBridge…','Чекаю на PotikBridge…');
+  // 13.12: the bridge sends a snapshot at least every 5 s; silence means Quantower or the bridge hangs (the socket may still look open)
+  if(LV.seen&&Date.now()-LV.seen>15000) return lvT('PotikBridge has sent nothing for 15 s. Check Quantower before trading.','PotikBridge нічого не надсилає 15 с. Перевір Quantower, перш ніж торгувати.');
+  if(+s.tick>0&&Math.abs(+s.tick-TICK)>1e-9) return lvT(`Tick size differs: Quantower ${s.tick}, Potik ${TICK}. Check the symbol in PotikBridge.`,`Розмір тіку різний: Quantower ${s.tick}, Потік ${TICK}. Перевір символ у PotikBridge.`);
   if(!s.enabled) return lvT('Trading is off in PotikBridge. In Quantower open PotikBridge settings, turn on «Allow trading from Potik» and press Run.','Торгівля вимкнена в PotikBridge. У Quantower відкрий налаштування PotikBridge, увімкни «Allow trading from Potik» і натисни Run.');
   if(s.up===false) return lvT(`The connection ${s.conn||''} is not up in Quantower.`,`Підключення ${s.conn||''} у Quantower не активне.`);
   if(!lvAcc()) return lvAccs().length?lvT('Pick the account in the terminal.','Обери рахунок у терміналі.'):lvT('Quantower has no account for this connection.','У Quantower немає рахунку для цього підключення.');
@@ -1780,9 +1789,15 @@ function lvConnect(){
   if(IN_CLAUDE||DCFG.src!=='qt'){LV.st='off'; brkChanged(); return}
   let w; try{w=new WebSocket(QT_URL())}catch(e){LV.st='down'; lvRetry(); return}
   LV.ws=w; LV.st='connecting'; brkChanged();
-  w.onopen=()=>{LV.st='up'; w.send(JSON.stringify({type:'trading',symbol:DCFG.sym})); brkChanged(); termDirty()};
-  w.onmessage=e=>{let x; try{x=JSON.parse(e.data)}catch(_){return} lvMsg(x)};
-  w.onclose=()=>{if(LV.ws!==w) return; LV.ws=null; LV.st='down'; LV.state=null; for(const [,p] of LV.pend) p.done&&p.done(false); LV.pend.clear(); brkChanged(); termDirty(); lvRetry()};
+  w.onopen=()=>{LV.st='up'; LV.snap=null; LV.seen=Date.now(); w.send(JSON.stringify({type:'trading',symbol:DCFG.sym})); brkChanged(); termDirty()};   // a fresh snapshot comes after the subscription; the old one is never reused
+  w.onmessage=e=>{let x; try{x=JSON.parse(e.data)}catch(_){return} LV.seen=Date.now(); lvMsg(x)};
+  w.onclose=()=>{if(LV.ws!==w) return; LV.ws=null; LV.st='down'; LV.state=null; LV.seen=0; const inflight=LV.pend.size; for(const [,p] of LV.pend){clearTimeout(p.tm); p.done&&p.done(false)} LV.pend.clear();
+    // 13.12: a request sent just before the drop may or may not have reached Quantower; it is never sent again by itself
+    if(inflight&&liveMode()) toast(lvT('PotikBridge disconnected while a request was on its way. Check in Quantower whether it went through.','PotikBridge відключився, коли запит був у дорозі. Перевір у Quantower, чи він пройшов.'),'sell');
+    // the bridge is gone: what we knew about orders and the position is stale, so it is not shown as if it were current
+    const had=BRK.q||BRK.orders.length; LV.snap=null; LV.objs.clear(); if(liveMode()){BRK.orders=[]; BRK.q=0; BRK.avg=0; LV.pnl=0}
+    if(had&&liveMode()) toast(lvT('PotikBridge disconnected: orders and position are unknown until it is back. Check them in Quantower.','PotikBridge відключився: ордери й позиція невідомі, доки він не повернеться. Перевір їх у Quantower.'),'sell');
+    lvConfirm.cur?.(false); brkChanged(); termDirty(); lvRetry()};
   w.onerror=()=>{};
 }
 function lvRetry(){clearTimeout(LV.timer); if(liveMode()) LV.timer=setTimeout(()=>{LV.timer=null; lvConnect()},3000)}
@@ -1794,9 +1809,10 @@ function lvMsg(x){
   }
   if(x.type==='tsnap'){LV.snap=x; lvSync(); return}
   if(x.type==='tres'){
-    const p=LV.pend.get(x.rid); LV.pend.delete(x.rid);
+    const p=LV.pend.get(x.rid); LV.pend.delete(x.rid); if(p) clearTimeout(p.tm);
     LV.res={ok:!!x.ok,msg:x.ok?(p&&p.okMsg)||lvT('Sent','Відправлено'):(x.msg||lvT('Refused','Відхилено')),t:Date.now()};
     if(!x.ok){toast(lvT('Quantower refused: ','Quantower відхилив: ')+(x.msg||''),'sell'); beep(300,.2)}
+    else if(!p) toast(lvT('Quantower answered late: the request was accepted.','Quantower відповів із запізненням: запит прийнято.'),'info');   // 13.12: after the 10 s «no answer» warning
     if(p&&p.done) p.done(!!x.ok); termDirty(); return;
   }
   if(x.type==='fill'){
@@ -1822,6 +1838,7 @@ function lvSync(){
     seen.push(o);
   }
   const keep=new Set(seen.map(o=>o.id)); for(const id of [...LV.objs.keys()]) if(!keep.has(id)) LV.objs.delete(id);
+  if(LV.ids.size>300) for(const [k,v] of [...LV.ids]) if(!keep.has(v)) LV.ids.delete(k);   // ids of orders that are long gone
   BRK.orders=seen;
   let q=0, cost=0, pnl=0;
   if(s&&acc) for(const p of s.positions||[]){if(p.acc!==acc) continue; q+=p.side*p.qty; cost+=(p.open||0)*p.qty; pnl+=p.pnl||0}
@@ -1831,36 +1848,62 @@ function lvSync(){
 }
 function lvSend(o,okMsg,done){
   if(!LV.ws||LV.st!=='up'){toast(lvBlock()||lvT('PotikBridge is not answering','PotikBridge не відповідає'),'sell'); done&&done(false); return false}
-  const rid='r'+(LV.rid++); o.rid=rid; LV.pend.set(rid,{okMsg,done}); LV.ws.send(JSON.stringify(o)); LV.res={ok:null,msg:lvT('Sending to Quantower…','Відправляю в Quantower…'),t:Date.now()}; termDirty(); return true;
+  const rid='r'+(LV.rid++); o.rid=rid;
+  const tm=setTimeout(()=>{const p=LV.pend.get(rid); if(!p) return; LV.pend.delete(rid);   // no answer in 10 s: tell, do not resend
+    LV.res={ok:false,msg:lvT('No answer from Quantower in 10 s','Quantower не відповів за 10 с'),t:Date.now()};
+    toast(lvT('Quantower did not answer in 10 s. Check in Quantower whether the order went through before sending it again.','Quantower не відповів за 10 с. Перевір у Quantower, чи пройшов ордер, перш ніж відправляти ще раз.'),'sell'); beep(300,.2);
+    p.done&&p.done(false); termDirty()},10000);
+  LV.pend.set(rid,{okMsg,done,tm}); LV.ws.send(JSON.stringify(o)); LV.res={ok:null,msg:lvT('Sending to Quantower…','Відправляю в Quantower…'),t:Date.now()}; termDirty(); return true;
 }
 const lvPx=t=>+(t*TICK).toFixed(10);
 // an entry from anywhere in Potik (terminal, chart, DOM click, hotkeys) as a Quantower order. ATM brackets become SL / TP (first target only).
 function livePlace(spec){
-  const why=lvBlock(); if(why){toast(why,'sell'); beep(300,.2); return null}
+  const fail=()=>{spec.onDone&&spec.onDone(false); return null};
+  const why=lvBlock(); if(why){toast(why,'sell'); beep(300,.2); return fail()}
   const side=spec.side>0?1:-1, type=spec.type||'MKT', q=Math.max(1,Math.round(spec.qty||1));
-  const ref=type==='MKT'?(side>0?bestAsk():bestBid()):spec.px;
-  let stop=null, target=null;
-  if(spec.custom){stop=spec.custom.stop??null; target=spec.custom.target??null}
-  else if(spec.role!=='exit'&&+spec.atm>0){const A=ATMS[+spec.atm]; if(A){if(+A.stop>0) stop=ref-side*A.stop; if(+A.t1>0) target=ref+side*A.t1}}
-  const mx=LV.state&&LV.state.maxQty; if(mx&&q>mx){toast(lvT(`PotikBridge allows up to ${mx} contracts per order`,`PotikBridge дозволяє до ${mx} контрактів на ордер`),'sell'); return null}
-  const a=lvAcc(), msg={type:'place',account:a.id,symbol:DCFG.sym,side:side>0?'B':'S',otype:type,qty:q,...(type!=='MKT'?{price:lvPx(spec.px)}:{}),...(stop!=null?{sl:lvPx(stop)}:{}),...(target!=null?{tp:lvPx(target)}:{})};
-  const go=()=>lvSend(msg,lvT('Order accepted by Quantower','Quantower прийняв ордер'),spec.onDone);
-  if(LV.confirm) lvConfirm({side,type,q,px:type==='MKT'?null:spec.px,ref,stop,target,acc:a},go); else go();
+  const mx=LV.state&&LV.state.maxQty; if(mx&&q>mx){toast(lvT(`PotikBridge allows up to ${mx} contracts per order`,`PotikBridge дозволяє до ${mx} контрактів на ордер`),'sell'); return fail()}
+  const ref0=type==='MKT'?(side>0?bestAsk():bestBid()):spec.px;
+  // SL / TP as distances from the entry: a market order is priced again at the moment it is sent
+  const build=ref=>{let stop=null, target=null;
+    if(spec.custom){if(spec.custom.stop!=null) stop=ref+(spec.custom.stop-ref0); if(spec.custom.target!=null) target=ref+(spec.custom.target-ref0)}
+    else if(spec.role!=='exit'&&+spec.atm>0){const A=ATMS[+spec.atm]; if(A){if(+A.stop>0) stop=ref-side*A.stop; if(+A.t1>0) target=ref+side*A.t1}}
+    const a=lvAcc(); return {ref,stop,target,a,msg:{type:'place',account:a.id,symbol:DCFG.sym,side:side>0?'B':'S',otype:type,qty:q,...(type!=='MKT'?{price:lvPx(spec.px)}:{}),...(stop!=null?{sl:lvPx(stop)}:{}),...(target!=null?{tp:lvPx(target)}:{})}}};
+  const b0=build(ref0);
+  const go=()=>{const w=lvBlock(); if(w){toast(w,'sell'); beep(300,.2); fail(); return}
+    const b=type==='MKT'?build(side>0?bestAsk():bestBid()):b0;
+    // 13.12: a double click / bounce sends one order: the same order again within 0.5 s is dropped (hotkeys already wait 300 ms)
+    const k=[b.msg.side,b.msg.otype,b.msg.qty,b.msg.price].join('|'), n=Date.now(); if(LV.last&&LV.last.k===k&&n-LV.last.t<500){toast(lvT('The same order was just sent, this one is skipped','Такий самий ордер щойно відправлено, цей пропущено'),'info'); fail(); return} LV.last={k,t:n};
+    lvSend(b.msg,lvT('Order accepted by Quantower','Quantower прийняв ордер'),spec.onDone)};
+  if(LV.confirm) lvConfirm({side,type,q,px:type==='MKT'?null:spec.px,ref:b0.ref,stop:b0.stop,target:b0.target,acc:b0.a},go,fail); else go();
   return null;
 }
 function liveCancel(id){const o=BRK.orders.find(x=>x.id===id); if(!o) return; lvSend({type:'cancel',id:o.bid},lvT('Order cancelled','Ордер скасовано'))}
 function liveAct(kind){
   const a=lvAcc(); if(!a){toast(lvBlock()||'','sell'); return}
   const ok={cancel_all:lvT('Orders cancelled','Ордери скасовано'),flatten:lvT('Position closed','Позицію закрито'),reverse:lvT('Position reversed','Позицію розвернуто')}[kind];
+  // flatten / cancel all are not stopped by a stale chart (they only take risk off); reverse opens a new position, so it is
+  if(kind==='reverse'){const why=lvBlock(); if(why){toast(why,'sell'); beep(300,.2); return}
+    const mx=LV.state&&LV.state.maxQty, n=2*Math.abs(BRK.q); if(mx&&n>mx){toast(lvT(`Reverse trades ${n} contracts, PotikBridge allows up to ${mx} per order. Flatten, then place a new order.`,`Розворот — це ${n} контрактів, PotikBridge дозволяє до ${mx} на ордер. Закрий позицію і постав новий ордер.`),'sell'); return}}
   const run=()=>lvSend({type:kind,account:a.id,symbol:DCFG.sym},ok);
-  if(LV.confirm&&kind==='reverse'&&BRK.q) lvConfirm({rev:true,q:Math.abs(BRK.q),side:-Math.sign(BRK.q),acc:a},run); else run();
+  if(!LV.confirm) return run();
+  if(kind==='reverse'&&BRK.q) lvConfirm({act:'reverse',rev:true,q:2*Math.abs(BRK.q),pos:BRK.q,side:-Math.sign(BRK.q),acc:a},run);
+  else if(kind==='flatten') lvConfirm({act:'flatten',q:Math.abs(BRK.q),pos:BRK.q,side:BRK.q>0?-1:1,acc:a},run);
+  else if(kind==='cancel_all') lvConfirm({act:'cancel_all',q:BRK.orders.length,side:-1,acc:a},run);
+  else run();
 }
+// a dragged live order that would trade at once (buy limit at / above the ask, sell limit at / below the bid, stops the other way) is asked first
 function liveModify(id,px){
   const o=BRK.orders.find(x=>x.id===id); if(!o) return;
-  o.px=px; o._hold=Date.now()+2500;
-  const m={type:'modify',id:o.bid,price:lvPx(px)};
-  if(o.role==='entry'&&o.custom){m.sl=o.custom.stop!=null?lvPx(o.custom.stop):null; m.tp=o.custom.target!=null?lvPx(o.custom.target):null}
-  lvSend(m,lvT('Order moved','Ордер переміщено')); brkChanged();
+  const d=px-o.px;
+  const send=()=>{o.px=px; o._hold=Date.now()+2500;
+    const m={type:'modify',id:o.bid,price:lvPx(px)};
+    if(o.role==='entry'&&o.custom){m.sl=o.custom.stop!=null?lvPx(o.custom.stop):null; m.tp=o.custom.target!=null?lvPx(o.custom.target):null}
+    lvSend(m,lvT('Order moved','Ордер переміщено')); brkChanged()};
+  const mkt=o.type==='LMT'?(o.side>0?px>=bestAsk():px<=bestBid()):o.type==='STP'?(o.side>0?px<=bestAsk():px>=bestBid()):false;
+  if(!mkt) return send();
+  const undo=()=>{if(o.role==='entry'&&o.custom){if(o.custom.target!=null) o.custom.target-=d; if(o.custom.stop!=null) o.custom.stop-=d} o._hold=0; brkChanged(); toast(lvT('The order stays where it was','Ордер лишився на місці'),'info')};
+  o._hold=Date.now()+60000;   // the snapshot does not overwrite the moved exits while the card is open
+  lvConfirm({act:'modify',side:o.side,type:o.type,q:Math.max(1,o.qty-o.filled),px,px0:o.px,acc:lvAcc()||{id:LV.acc||'—'}},send,undo);
 }
 // TP / SL of a working entry order were dragged out, moved or removed on the chart
 function liveExits(id){
@@ -1869,23 +1912,38 @@ function liveExits(id){
   lvSend({type:'modify',id:o.bid,sl:c.stop!=null?lvPx(c.stop):null,tp:c.target!=null?lvPx(c.target):null},lvT('Exits updated','Виходи оновлено'));
 }
 // the confirmation card (Enter = send, Esc = cancel); «don't ask again» turns LV.confirm off (back on in the terminal)
-function lvConfirm(o,go){
+// o.act: undefined = new order, 'reverse', 'flatten', 'cancel_all', 'modify' (a dragged order that would trade at once); no() runs on cancel
+function lvConfirm(o,go,no){
+  lvConfirm.cur?.(false);   // an older card is cancelled properly (its key listener goes with it), never left behind
   document.querySelector('.lvcf')?.remove();
   const U=lvU(), usd=v=>(v<0?'−':'+')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD';
   const sideW=o.side>0?(U?'Купити':'Buy'):(U?'Продати':'Sell'), typW=o.rev?(U?'розворот за ринком':'reverse at market'):o.type==='MKT'?(U?'за ринком':'market'):o.type==='LMT'?(U?'ліміт':'limit'):(U?'стоп':'stop');
+  const posW=p=>p?`${p>0?(U?'Лонг':'Long'):(U?'Шорт':'Short')} ${Math.abs(p)}`:(U?'немає':'none');
   const rows=[[U?'Рахунок':'Account',`${esc(o.acc.name||o.acc.id)} <span class="lvdim">· ${esc((LV.state&&LV.state.conn)||'Quantower')}</span>`],
-    [U?'Інструмент':'Instrument',esc((LV.state&&LV.state.symbol)||TAB_SYM||SYM)],
-    [U?'Ордер':'Order',`<b class="${o.side>0?'lvb':'lvs'}">${sideW} ${o.q}</b> · ${typW}${o.px!=null?' @ '+fP(o.px):''}`]];
+    [U?'Інструмент':'Instrument',esc((LV.state&&LV.state.symbol)||TAB_SYM||SYM)]];
+  let yesW=`${sideW} ${o.q}`, hd=U?'Справжній ордер у Quantower':'Real order in Quantower';
+  if(o.act==='flatten'){rows.push([U?'Дія':'Action',`<b class="lvs">${U?'Закрити позицію за ринком':'Close the position at market'}</b>`],[U?'Позиція':'Position',posW(o.pos)]); yesW=U?'Закрити':'Flatten'}
+  else if(o.act==='cancel_all'){rows.push([U?'Дія':'Action',`<b class="lvs">${U?'Скасувати всі ордери':'Cancel all orders'}</b>`],[U?'Робочих ордерів':'Working orders',String(o.q)]); yesW=U?'Скасувати всі':'Cancel all'; hd=U?'Справжні ордери в Quantower':'Real orders in Quantower'}
+  else if(o.act==='reverse'){rows.push([U?'Ордер':'Order',`<b class="${o.side>0?'lvb':'lvs'}">${sideW} ${o.q}</b> · ${typW}`],[U?'Позиція':'Position',`${posW(o.pos)} → ${posW(-o.pos)}`])}
+  else if(o.act==='modify'){rows.push([U?'Ордер':'Order',`<b class="${o.side>0?'lvb':'lvs'}">${sideW} ${o.q}</b> · ${typW} ${fP(o.px0)} → ${fP(o.px)}`],[U?'Увага':'Note',U?'за цією ціною ордер виконається одразу':'at this price the order fills at once']); yesW=U?`Перемістити (${sideW} ${o.q})`:`Move (${sideW} ${o.q})`; hd=U?'Ордер виконається одразу':'The order will fill at once'}
+  else rows.push([U?'Ордер':'Order',`<b class="${o.side>0?'lvb':'lvs'}">${sideW} ${o.q}</b> · ${typW}${o.px!=null?' @ '+fP(o.px):''}`]);
   if(o.target!=null) rows.push([U?'Тейк-профіт':'Take profit',`${fP(o.target)} <span class="lvtp">${usd(Math.abs(o.target-o.ref)*usdTick()*o.q)}</span>`]);
   if(o.stop!=null) rows.push([U?'Стоп-лос':'Stop loss',`${fP(o.stop)} <span class="lvsl">${usd(-Math.abs(o.ref-o.stop)*usdTick()*o.q)}</span>`]);
+  if(!o.act&&o.type==='MKT'&&(o.target!=null||o.stop!=null)) rows.push(['',`<span class="lvdim">${U?'ТП / СЛ рахуються від ціни в момент відправки':'TP / SL are set from the price at the moment of sending'}</span>`]);
   const d=el_('div','lvcf'); d.setAttribute('role','dialog'); d.setAttribute('aria-modal','true');
-  d.innerHTML=`<div class="lvcard"><div class="lvhd"><span class="lvlive">LIVE</span>${U?'Справжній ордер у Quantower':'Real order in Quantower'}</div>
+  d.innerHTML=`<div class="lvcard"><div class="lvhd"><span class="lvlive">LIVE</span>${hd}</div>
 <div class="lvrows">${rows.map(r=>`<div class="lvr"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>
-<label class="lvask"><input type="checkbox"> ${U?'Більше не питати (увімкнути знову — у терміналі)':'Don’t ask again (turn back on in the terminal)'}</label>
-<div class="lvbtns"><button type="button" class="lvno">${U?'Скасувати':'Cancel'} <kbd>Esc</kbd></button><button type="button" class="lvyes ${o.side>0?'buy':'sell'}">${sideW} ${o.q} <kbd>Enter</kbd></button></div></div>`;
+${o.act==='modify'?'':`<label class="lvask"><input type="checkbox"> ${U?'Більше не питати (увімкнути знову — у терміналі)':'Don’t ask again (turn back on in the terminal)'}</label>`}
+<div class="lvbtns"><button type="button" class="lvno">${U?'Скасувати':'Cancel'} <kbd>Esc</kbd></button><button type="button" class="lvyes ${o.side>0?'buy':'sell'}">${yesW} <kbd>Enter</kbd></button></div></div>`;
   d.style.setProperty('--tb',CLR.buy||'#1e90fc'); d.style.setProperty('--ts',CLR.sell||'#da3431');
-  const close=ok=>{document.removeEventListener('keydown',key,true); d.remove(); if(ok){if(d.querySelector('.lvask input').checked){LV.confirm=false; saveLive(); termDirty()} go()}};
-  const key=e=>{if(e.key==='Escape'){e.preventDefault(); e.stopPropagation(); close(false)} else if(e.key==='Enter'){e.preventDefault(); e.stopPropagation(); close(true)}};
+  let shut=false;
+  const close=ok=>{if(shut) return; shut=true; if(lvConfirm.cur===close) lvConfirm.cur=null; document.removeEventListener('keydown',key,true); d.remove();
+    if(ok){const ask=d.querySelector('.lvask input'); if(ask&&ask.checked){LV.confirm=false; saveLive(); termDirty()} go()} else no&&no()};
+  // every key stays in the card while it is open (no hotkey reaches Potik); Enter on «Cancel» cancels; a held Enter does not confirm
+  const key=e=>{e.stopImmediatePropagation();
+    if(e.key==='Escape'){e.preventDefault(); close(false)}
+    else if(e.key==='Enter'){e.preventDefault(); if(e.repeat) return; close(!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.lvno')))}};
+  lvConfirm.cur=close;
   d.addEventListener('pointerdown',e=>{if(e.target===d) close(false); e.stopPropagation()});
   d.querySelector('.lvno').onclick=()=>close(false); d.querySelector('.lvyes').onclick=()=>close(true);
   document.addEventListener('keydown',key,true); document.body.appendChild(d); d.querySelector('.lvyes').focus();
@@ -5519,7 +5577,9 @@ function orderHit(P,p){
   for(const r of g.ord){
     const dy=Math.abs(p.y-r.y);
     if(dy<=8&&p.x>=r.cx0&&p.x<=r.cx1) return {...r,act:'x'};                       // the ✕ box
-    if(r.kind!=='pos'&&((dy<=8&&p.x>=r.x0&&p.x<=r.x1)||(!r.btn&&dy<=4&&p.x<g.plotW))) return {...r,act:'drag'};
+    // live: a real order (and its TP / SL) is dragged only by its label, not by a click anywhere on the line
+    const lbl=liveMode()&&(r.kind==='order'||r.kind==='otp'||r.kind==='osl');
+    if(r.kind!=='pos'&&((dy<=8&&p.x>=r.x0&&p.x<=r.x1)||(!r.btn&&!lbl&&dy<=4&&p.x<g.plotW))) return {...r,act:'drag'};
   }
   return null;
 }
@@ -5543,8 +5603,12 @@ function posStatus(d){
 function posQty(d){const st=d.st, r=+st.risk||0, sl=Math.abs(d.stop-d.entry)*TICK*st.ppt; return r>0&&sl>0?Math.max(1,Math.floor(r/sl)):Math.max(1,+st.qty||1)}
 function placeFromDrawing(d){
   const s=d.type==='long'?1:-1, type=s>0?(d.entry<bestAsk()?'LMT':'STP'):(d.entry>bestBid()?'LMT':'STP');
-  placeOrder({side:s,type,px:d.entry,qty:posQty(d),role:'entry',atm:0,custom:{stop:d.stop,target:d.target}});
-  toast(`${sideTxt(s)} ${type} ${posQty(d)} @ ${fP(d.entry)} with stop ${fP(d.stop)} and target ${fP(d.target)}`,'info');
+  // contracts from the dollar risk use the chart instrument's $ per point (PPT), not the drawing's own setting
+  const st=d.st, r=+st.risk||0, sl=Math.abs(d.stop-d.entry)*TICK*PPT, q=r>0&&sl>0?Math.max(1,Math.floor(r/sl)):Math.max(1,+st.qty||1);
+  if(r>0&&Math.abs((+st.ppt||0)-PPT)>1e-9) toast(lvT(`The drawing uses $${st.ppt} per point, ${SYM} is $${PPT}: contracts are counted for ${SYM} (${q})`,`Малюнок рахує $${st.ppt} за пункт, у ${SYM} — $${PPT}: кількість порахована для ${SYM} (${q})`),'info');
+  const ok=()=>toast(`${sideTxt(s)} ${type} ${q} @ ${fP(d.entry)} with stop ${fP(d.stop)} and target ${fP(d.target)}`,'info');
+  if(liveMode()){placeOrder({side:s,type,px:d.entry,qty:q,role:'entry',atm:0,custom:{stop:d.stop,target:d.target},onDone:v=>{if(v) ok()}}); return}
+  placeOrder({side:s,type,px:d.entry,qty:q,role:'entry',atm:0,custom:{stop:d.stop,target:d.target}}); ok();
 }
 
 /* ---------- order-entry bar (under every DOM) ---------- */
@@ -5584,8 +5648,8 @@ function syncTradeBars(force){
 const L2t=(en,uk)=>LANG==='uk'?uk:en;
 const TERM_DEF=()=>({side:1,type:'LMT',tpOn:false,slOn:false,tpOff:40,slOff:20,draft:true});
 let TERM=TERM_DEF(); try{TERM={...TERM,...(JSON.parse(localStorage.getItem('potik.term.v1')||'null')||{})}}catch(e){}
-TERM.px=null;   // the draft price (ticks) is not kept between visits
-const saveTerm=()=>{try{const {px,...k}=TERM; localStorage.setItem('potik.term.v1',JSON.stringify(k))}catch(e){}};
+TERM.px=null; TERM.sending=false;   // the draft price (ticks) is not kept between visits
+const saveTerm=()=>{try{const {px,sending,sendT,...k}=TERM; localStorage.setItem('potik.term.v1',JSON.stringify(k))}catch(e){}};
 const termOpen=()=>panes.some(P=>P.S.view==='term'&&!P.S.min);
 // 25.11 (user: «щоб термінал показувався тільки на 1 графіку, бо забирає місце»): the draft lives on one chart, TERM.uid;
 // default — the chart that was active when the terminal opened; change: right-click a chart → «Trade on this chart», or the chart list in the terminal
@@ -5610,7 +5674,10 @@ function termSend(){
   const s=TERM.side, px=dPx(), q=Math.max(1,ACC.qty|0);
   const custom=TERM.tpOn||TERM.slOn?{stop:TERM.slOn?dSl():null,target:TERM.tpOn?dTp():null}:null;
   if(liveMode()){   // 08.12: a real order; the draft goes away only once Quantower took it
-    placeOrder({side:s,type:TERM.type,px:TERM.type==='MKT'?undefined:px,qty:q,role:'entry',atm:0,...(custom?{custom}:{}),onDone:ok=>{if(ok){TERM.draft=false; TERM.px=null; saveTerm(); termDirty(); allDirty()}}});
+    if(TERM.sending){toast(lvT('The previous order is still on its way to Quantower','Попередній ордер ще йде в Quantower'),'info'); return}
+    const fin=()=>{clearTimeout(TERM.sendT); TERM.sending=false; termDirty()};
+    TERM.sending=true; clearTimeout(TERM.sendT); TERM.sendT=setTimeout(fin,15000);   // safety reset if no answer ever comes
+    placeOrder({side:s,type:TERM.type,px:TERM.type==='MKT'?undefined:px,qty:q,role:'entry',atm:0,...(custom?{custom}:{}),onDone:ok=>{fin(); if(ok){TERM.draft=false; TERM.px=null; saveTerm(); termDirty(); allDirty()}}});
     return;
   }
   placeOrder({side:s,type:TERM.type,px:TERM.type==='MKT'?undefined:px,qty:q,role:'entry',atm:0,...(custom?{custom}:{})});
@@ -5965,9 +6032,10 @@ function acClick(P,e){
     addAlert({kind,op:f('op').value,value:kind==='price'?Math.round(v/TICK)*TICK:Math.abs(v),repeat:f('repeat').checked}); toast('Alert added','info');
   }
   else if(a==='togalert'||a==='delalert'){const x=ALERTS.find(z=>z.id===t.dataset.id); if(x){if(a==='togalert'){x.on=!x.on; x.fired=0} else ALERTS=ALERTS.filter(z=>z!==x); saveAlerts(); brkChanged()}}
-  else if(a==='resetacc'){const v=+P.ac.querySelector('[data-f="start"]').value||50000; flatten(); ACC.start=ACC.balance=v; BRK.dayBal=v; BRK.fills.length=0; BRK.hist.length=0; saveAcc(); brkChanged(); renderAcct(P,true); toast(`Account reset to ${money(v)}`,'info')}
+  else if(a==='resetacc'){if(liveMode()){toast(lvT('Reset works only for the simulator account. In Quantower mode it would close the real position. Switch the terminal to Simulator first.','Скидання працює лише для рахунку симулятора. У режимі Quantower воно закрило б справжню позицію. Спершу перемкни термінал на «Симулятор».'),'sell'); return}
+    const v=+P.ac.querySelector('[data-f="start"]').value||50000; flatten(); ACC.start=ACC.balance=v; BRK.dayBal=v; BRK.fills.length=0; BRK.hist.length=0; saveAcc(); brkChanged(); renderAcct(P,true); toast(`Account reset to ${money(v)}`,'info')}
   else if(a==='addatm'){ATMS.push({name:'New ATM',stop:12,t1:12,q1:0,t2:0,q2:0,t3:0,q3:0,be:0,beOff:0,trail:0}); saveAtm(); ATMV++; renderAcct(P,true)}
-  else if(a==='delatm'){const i=+t.dataset.i; ATMS.splice(i,1); if(+ACC.atm>=ATMS.length) ACC.atm=0; saveAtm(); saveAcc(); ATMV++; renderAcct(P,true)}
+  else if(a==='delatm'){const i=+t.dataset.i; ATMS.splice(i,1); {const c=+ACC.atm; ACC.atm=c===i?0:c>i?c-1:c} if(+ACC.atm>=ATMS.length) ACC.atm=0; saveAtm(); saveAcc(); ATMV++; renderAcct(P,true)}
   else if(a==='resetatm'){ATMS=ATM_DEF(); ACC.atm=1; saveAtm(); saveAcc(); ATMV++; renderAcct(P,true)}
   syncTradeBars(true);
 }
@@ -6608,7 +6676,8 @@ const unbusy=()=>{$('#busy').hidden=true};
 const etOf=s=>(s-TOFF+DAY)%DAY, sesOf=et=>(et+TOFF)%DAY;   // session seconds ⇄ New York seconds
 function setPlaying(v){G.playing=v; const b=$('#pp'); b.textContent=v?'Pause':'Play'; b.setAttribute('aria-pressed',!v)}
 // jumps never carry a position across: it is closed at the current price first
-function closeOut(){if(BRK.orders.length) cancelAll(); if(BRK.q){placeOrder({side:-Math.sign(BRK.q),type:'MKT',qty:Math.abs(BRK.q),role:'exit'}); toast('Position closed before the jump','info')}}
+function closeOut(){if(liveMode()) return;   // a real Quantower position / orders are never closed by a replay jump
+  if(BRK.orders.length) cancelAll(); if(BRK.q){placeOrder({side:-Math.sign(BRK.q),type:'MKT',qty:Math.abs(BRK.q),role:'exit'}); toast('Position closed before the jump','info')}}
 function afterJump(){alPrev=D.last; alBars=D.m1.length; for(const P of panes){P.V.scroll=0; P.V.tsN=null; P.V.tsOff=0} allDirty(); syncReplayBar(true)}
 // go to time T of the replayed session: back = nearest checkpoint, then forward
 async function seekTo(T){
@@ -7273,10 +7342,17 @@ function exportSettings(withJournal){
 async function importSettings(file,replace){
   let o; try{o=JSON.parse(await file.text())}catch(e){toast('That file is not valid JSON','alert'); return}
   if(!o||o.app!=='potik'||!o.keys||typeof o.keys!=='object'){toast('That is not a Потік settings file','alert'); return}
-  if(replace){const old=[]; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith('potik.')) old.push(k)} old.forEach(k=>localStorage.removeItem(k))}
-  let n=0; for(const [k,v] of Object.entries(o.keys)) if(k.startsWith('potik.')&&typeof v==='string'){try{localStorage.setItem(k,v); n++}catch(e){}}
+  const n=lsPutAll(o.keys,replace); lsKeepOnLeave(o.keys,replace);
   toast(`Imported ${n} settings · reloading`,'info'); setTimeout(()=>location.reload(),700);
 }
+// 13.12: write a set of potik.* keys (replace: drop the other potik.* keys first); returns how many were written
+function lsPutAll(keys,replace){
+  if(replace){const old=[]; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith('potik.')) old.push(k)} old.forEach(k=>localStorage.removeItem(k))}
+  let n=0; for(const [k,v] of Object.entries(keys)) if(k.startsWith('potik.')&&typeof v==='string'){try{localStorage.setItem(k,v); n++}catch(e){}}
+  return n;
+}
+// 13.12: the page saves its layout and drawings on pagehide, which would overwrite what was just restored / imported: write it again last
+function lsKeepOnLeave(keys,replace){window.addEventListener('pagehide',()=>{try{lsPutAll(keys,replace); localStorage.setItem('potik.ver',APP_VER)}catch(e){}})}
 /* ---------- automatic backups: snapshots of every setting in this browser's database (IndexedDB) ----------
    One when the page opens (before a new version of the file changes anything), then every 5 minutes if something changed; the last 40 are kept. */
 const SNAP_MAX=40;
@@ -7298,8 +7374,7 @@ async function snapStart(){
 }
 function snapRestore(x){
   snapPut(snapNow(),'before restoring a backup',true).catch(()=>{}).finally(()=>{
-    const old=[]; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith('potik.')) old.push(k)} old.forEach(k=>localStorage.removeItem(k));
-    for(const [k,v] of Object.entries(x.keys)) if(k.startsWith('potik.')&&typeof v==='string') try{localStorage.setItem(k,v)}catch(e){}
+    lsPutAll(x.keys,true); lsKeepOnLeave(x.keys,true);
     try{localStorage.setItem('potik.ver',APP_VER)}catch(e){} toast('Backup restored · reloading','info'); setTimeout(()=>location.reload(),600)});
 }
 function openBackups(){
@@ -7474,14 +7549,19 @@ function domHit(P,p){
   const r=Math.floor((p.y-g.top)/g.rh); if(r<0||r>=g.nR) return null;
   return {hdr:false,col:c.id,px:P.V.domC+g.mid-r,x:g.x0+c.x,y:g.top+r*g.rh,w:c.w,h:g.rh};
 }
-function domClick(P,p){
+function domClick(P,p,defer){   // defer: a trade click is not placed here but returned as 'trade', to be placed on release without a move
   const g=P.V.dg;
   if(g&&g.back&&p.x>=g.back[0]&&p.x<=g.back[2]&&p.y>=g.back[1]&&p.y<=g.back[3]){domRecentre(P); return} if(g&&!g.full&&p.y<g.hd&&p.x>=g.x0+g.W-20&&P.S.view==='chart'){P.S.dom=false; const b=P.el.querySelector('.dom'); if(b) b.setAttribute('aria-pressed',false); P.dirty=true; saveLayout(); toast('DOM hidden · right click on the chart → “DOM beside the chart” brings it back','info'); return}
   const h=domHit(P,p); if(!h) return;
   if(h.hdr){if(h.col==='price') domRecentre(P); else if(h.col==='abid'||h.col==='aask'){AT.clear(); allDirty()} return}
   if(h.col==='notes') setTimeout(()=>editNote(P,h),30);   // after the click, so focus stays in the field
   else if(h.col==='orders'){const os=BRK.orders.filter(o=>o.px===h.px); os.forEach(o=>cancelOrder(o.id,true)); if(os.length){brkChanged(); toast(`Cancelled ${os.length} order${os.length>1?'s':''} at ${fP(h.px)}`,'info')}}
-  else if(ACC.clickTrade&&!ACC.dblClick&&(h.col==='bid'||h.col==='ask')) priceOrder(h.col==='bid'?1:-1,h.px);
+  else if(ACC.clickTrade&&!ACC.dblClick&&(h.col==='bid'||h.col==='ask')){if(defer) return 'trade'; domTrade(h.col==='bid'?1:-1,h.px)}
+}
+// an order from a DOM click; live: a second one within 400 ms (double click, bounce) is dropped
+function domTrade(side,px){
+  if(liveMode()){const n=Date.now(); if(n-(domTrade.t||0)<400) return; domTrade.t=n}
+  priceOrder(side,px);
 }
 function editNote(P,h){
   const host=P.el.querySelector('.body'); host.querySelectorAll('.nedit').forEach(n=>n.remove());
@@ -7508,6 +7588,7 @@ const KEYS=new Set();
 document.addEventListener('keyup',e=>{KEYS.delete(e.key); KEYS.fast=e.shiftKey});
 window.addEventListener('blur',()=>KEYS.clear());
 document.addEventListener('keydown',e=>{
+  if(document.querySelector('.lvcf')) return;   // a live-order confirmation is open: keys belong to it
   if(HK.palette&&comboOf(e)===HK.palette&&$('#cmdk').hidden){e.preventDefault(); closeMenu(); openPalette(); return}
   if(e.key==='Escape'){if(!cmenu.hidden){closeMenu();return} if(!dlg.hidden){closeDialog(true);return} cancelPending(); selId=null; SEL.clear(); setTool('cursor'); for(const Q of panes) if(Q.V.tsel){Q.V.tsel=null; Q.dirty=true} return}
   if(e.target.closest&&e.target.closest('input,select,textarea')) return;
@@ -7534,8 +7615,11 @@ document.addEventListener('keydown',e=>{
   }
   if(P&&P.S.view==='tpo'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&(k==='m'||k==='escape')){const r=tpoSelIdx(P); if(r&&k==='m'&&r[2]>1){tpoMergeRange(P,r[0],r[1]); e.preventDefault(); return}}
   const combo=comboOf(e), hit=HK_ACT.find(([id])=>HK[id]&&HK[id]===combo);
-  if(hit){e.preventDefault(); hit[2](); return}
+  if(hit){e.preventDefault();
+    if(HK_TRADE.has(hit[0])){if(e.repeat) return; const n=Date.now(); if(n-HK_TRADE.t<300) return; HK_TRADE.t=n}   // a held or bouncing key sends one order, not a burst
+    hit[2](); return}
 });
+const HK_TRADE=Object.assign(new Set(['buy','sell','flat','rev','cxl']),{t:0});
 
 /* ---------- windows ---------- */
 const on=(...ids)=>Object.fromEntries(ids.map(i=>[i,{on:true}])), off=(...ids)=>Object.fromEntries(ids.map(i=>[i,{on:false}]));
@@ -8005,7 +8089,7 @@ function wireCanvas(P){
     try{cv.setPointerCapture(e.pointerId)}catch(_){}
     const p=pos(e); ptrs.set(e.pointerId,p);
     if(P.S.view==='tape'){P.drag={z:'none',moved:true}; return}
-    if(P.S.view==='dom'||zone(p)==='dom'){domClick(P,p); P.drag={z:'none',moved:true}; return}
+    if(P.S.view==='dom'||zone(p)==='dom'){if(domClick(P,p,true)==='trade'){P.drag={z:'domtrade',x:p.x,y:p.y,p0:p,moved:false}; return} P.drag={z:'none',moved:true}; return}
     if(P.S.view==='tpo'){const ax=V.tg&&p.x>V.tg.plotW, tm=V.tg&&!ax&&p.y>V.tg.pH; if(tm){P.drag={z:'tpotime',x:p.x,c0:V.tcol||10,s0:V.tscroll||0,moved:false}; cv.style.cursor='ew-resize'; return} P.drag={z:ax?'tpoax':'tpo',x:p.x,y:p.y,s0:V.tscroll||0,c0:V.tpc,t0:V.tpt,moved:false,type:e.pointerType}; cv.style.cursor=ax?'ns-resize':'grabbing'; return}
     if(ptrs.size===1){
       const z=zone(p), ab=V.g&&V.g.abtn;
@@ -8065,7 +8149,7 @@ function wireCanvas(P){
       const np=Math.round(V.g.pAt(p.y));
       if(drag.kind==='order'){const o=BRK.orders.find(x=>x.id===drag.id); if(o) o._drag=np}
       else if(drag.kind==='draft'||drag.kind==='dsend'){if(drag.moved){TERM.px=np; TERM.type=typeFor(TERM.side,np); termDirty()}}
-      else if(/^o(tp|sl)/.test(drag.kind)){if(drag.moved){const o=BRK.orders.find(x=>x.id===drag.id); if(o){const tp=drag.kind.startsWith('otp'); o.custom=o.custom||{stop:null,target:null};
+      else if(/^o(tp|sl)/.test(drag.kind)){if(drag.moved){const o=BRK.orders.find(x=>x.id===drag.id); if(o){const tp=drag.kind.startsWith('otp'); o.custom=o.custom||{stop:null,target:null}; if(o.live) o._hold=Date.now()+2500;   // the bridge snapshot does not pull TP / SL back mid-drag
         o.custom[tp?'target':'stop']=tp?(o.side>0?Math.max(o.px+1,np):Math.min(o.px-1,np)):(o.side>0?Math.min(o.px-1,np):Math.max(o.px+1,np))}}}
       else if(drag.kind==='dtp'||drag.kind==='dtpbtn'){if(drag.moved){const d=(np-dPx())*TERM.side; TERM.tpOn=true; TERM.tpOff=Math.max(1,d); termDirty()}}
       else if(drag.kind==='dsl'||drag.kind==='dslbtn'){if(drag.moved){const d=(dPx()-np)*TERM.side; TERM.slOn=true; TERM.slOff=Math.max(1,d); termDirty()}}
@@ -8093,6 +8177,7 @@ function wireCanvas(P){
       if(g){SEL.clear(); selId=null; for(const d of DR){if(!visibleIn(d,P)) continue; const pts=[d.a,d.b,...(d.pts||[])].filter(Boolean).map(q=>[g.xAt(q.t),g.yOf(q.p)]); if(d.type==='hline') pts.push([(x0+x1)/2,g.yOf(d.p)]); if(d.t0!=null) pts.push([g.xAt(d.t0),g.yOf(d.entry)]); if(pts.some(([x,y])=>inR(x,y))) SEL.add(d.id)}
         if(SEL.size){selId=[...SEL][0]; SEL.delete(selId)}}}
     else if(drag&&drag.z==='edit'){ if(drag.moved) save(); else UNDO.pop() }
+    else if(drag&&drag.z==='domtrade'){if(!drag.moved&&e.type==='pointerup') domClick(P,drag.p0)}   // a DOM click trades on release, only if the pointer did not move
     else if(drag&&drag.z==='split') saveLayout();
     else if(drag&&drag.z==='cvdax') saveLayout();
     else if(drag&&drag.z==='lower'&&drag.cvd&&drag.moved) saveLayout();
@@ -8117,7 +8202,7 @@ function wireCanvas(P){
     const p=pos(e), z=zone(p);
     if(P.S.view==='tape'){V.tsN=null; V.tsOff=0; P.dirty=true; return}
     if(P.S.view==='tpo'){if(!(V.tg&&p.x>V.tg.plotW)) V.tscroll=0; V.tauto=true; P.dirty=true; return}
-    if(P.S.view==='dom'||z==='dom'){const h=domHit(P,p); if(h&&!h.hdr&&ACC.clickTrade&&ACC.dblClick&&(h.col==='bid'||h.col==='ask')){priceOrder(h.col==='bid'?1:-1,h.px); return} if(!h||(h.col!=='notes'&&h.col!=='bid'&&h.col!=='ask'&&h.col!=='orders')){V.domC=D.last; V.domHold=false; P.dirty=true} return}
+    if(P.S.view==='dom'||z==='dom'){const h=domHit(P,p); if(h&&!h.hdr&&ACC.clickTrade&&ACC.dblClick&&(h.col==='bid'||h.col==='ask')){domTrade(h.col==='bid'?1:-1,h.px); return} if(!h||(h.col!=='notes'&&h.col!=='bid'&&h.col!=='ask'&&h.col!=='orders')){V.domC=D.last; V.domHold=false; P.dirty=true} return}
     if(z==='plot'){const h=hitTest(P,p); if(h){openDrawingSettings(h.d); return}}
     if(cvdAx(p)||(z==='lower'&&indAt(P,p)==='cvd')){P.S.ind.cvd.zoom=1; P.S.ind.cvd.off=0; P.dirty=true; saveLayout(); return}   // double-click on CVD or its scale: back to auto
     if(z==='price'){V.autoY=true; V.fit=true} else if(z==='time') V.barW=defaultBarW(P.S); else if(z==='plot'||z==='lower'){V.scroll=0; V.autoY=true; V.userY=false; V.yoff=0}
