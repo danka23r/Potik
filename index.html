@@ -170,23 +170,35 @@ button{background:none;border:0;cursor:pointer}
 .term .tmo span:first-child{width:44px;flex:0 0 44px}
 .term .tmo button{margin-left:auto;width:24px;height:22px;border:0;background:none;color:#979ca5;cursor:pointer;font-size:15px}.term .tmo button:hover{color:#fff}
 .term .tmo0{color:#6b7079;font-size:12px;padding:4px 0}
-.term .tmhh{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}.term .tmhs{font-weight:500;font-size:12px;font-variant-numeric:tabular-nums}
-.term .tmhs.up,.term .tmt .up{color:#22ab94}.term .tmhs.dn,.term .tmt .dn{color:#f23645}
-.term .tmhist{max-height:260px;overflow-y:auto;scrollbar-width:thin;flex:none}   /* 14.12: in the terminal's column it shrank to nothing */
 .term>*{flex-shrink:0}
-.term .tmj{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;padding-top:8px;border-top:1px solid #222428;font-size:12px}
-.term .tmjb{height:24px;padding:0 10px;border-radius:6px;border:1px solid #2b2e33;background:#1a1c1f;color:#e3e5e8;cursor:pointer;font-size:12px}.term .tmjb:hover{border-color:#4a4e56}
-.term .tmjb.need{border-color:#f7a21b;color:#f7a21b}
-.term .tmjf{flex-basis:100%;display:flex;flex-direction:column;gap:8px;padding:8px 0 2px}.term .tmjg{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.term [hidden]{display:none!important}
+/* 14.12 (user: «зміни вигляд, охайно, зайве прибери»): trades + journal — one quiet block, settings folded away */
+.term .tmhh{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-size:11px;color:#979ca5}
+.term .tmhs{font-weight:500;font-size:11.5px;font-variant-numeric:tabular-nums;color:#979ca5}.term .tmhs.up{color:#22ab94}.term .tmhs.dn{color:#f23645}
+.term .tmhist{max-height:220px;overflow-y:auto;scrollbar-width:thin;margin-top:-4px}
+.term .tmhist:empty{display:none}
+.term .tmt{display:grid;grid-template-columns:38px 54px 1fr auto 18px;align-items:center;column-gap:8px;height:28px;border-top:1px solid #1f2125;font-size:12px;font-variant-numeric:tabular-nums}
+.term .tmt .tt{color:#6b7079;font-size:11px}.term .tmt .ts{font-weight:500}.term .tmt .ts.b{color:#4f7bff}.term .tmt .ts.s{color:#f23645}
+.term .tmt .tx{color:#979ca5;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.term .tmt .tp{text-align:right;font-weight:500}.term .tmt .up{color:#22ab94}.term .tmt .dn{color:#f23645}
+.term .tmjr{width:18px;height:18px;padding:0;border:0;border-radius:4px;background:none;color:#4a4e56;cursor:pointer;font-size:12px;line-height:18px}.term .tmt:hover .tmjr{color:#979ca5}.term .tmjr:hover{color:#fff!important;background:#202226}
+.term .tmj{border-top:1px solid #222428;padding-top:8px;margin-top:2px;font-size:12px}
+.term .tmjrow{display:flex;align-items:center;gap:8px;min-height:24px}
+.term .tmjdot{width:6px;height:6px;border-radius:50%;background:#4a4e56;flex:none}.term .tmj[data-st="on"] .tmjdot{background:#22ab94}.term .tmj[data-st="need"] .tmjdot,.term .tmj[data-st="wait"] .tmjdot{background:#f7a21b}.term .tmj[data-st="err"] .tmjdot{background:#f23645}
+.term .tmjs{flex:1;min-width:0;color:#979ca5;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.term .tmj[data-st="err"] .tmjs{color:#f23645}
+.term .tmjb{height:22px;padding:0 9px;border-radius:5px;border:1px solid #f7a21b;background:none;color:#f7a21b;cursor:pointer;font-size:11.5px;flex:none}
+.term .tmjg2{width:22px;height:22px;display:grid;place-items:center;border:0;border-radius:5px;background:none;color:#979ca5;cursor:pointer;flex:none}.term .tmjg2:hover{background:#202226;color:#fff}
+.term .tmjg2[aria-expanded="true"] svg{transform:rotate(180deg)}
+.term .tmjp{display:flex;flex-direction:column;gap:2px;padding:6px 0 2px}
+.term .tmjl{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;color:#979ca5;font-size:12px}
+.term .tmjl input[type=checkbox]{accent-color:#d8dbe0;width:14px;height:14px;margin:0}
+.term .tmja{height:24px;padding:0;border:0;background:none;color:#d8dbe0;cursor:pointer;font-size:12px;text-align:left;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.term .tmja:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.term .tmjp>.tmja{align-self:flex-start;color:#979ca5}
+.term .tmjci{width:56px;height:24px;padding:0 6px;border-radius:5px;border:1px solid #2b2e33;background:#131417;color:#e3e5e8;font:inherit;font-size:12px;text-align:right}
+.term .tmjf{display:flex;flex-direction:column;gap:8px;padding:6px 0 2px}.term .tmjg{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
 .term .tmjg label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#979ca5;min-width:0}.term .tmjg .tmjd{grid-column:1/3}
-.term .tmjg input,.term .tmjg select{width:100%;min-width:0;box-sizing:border-box;height:28px;padding:0 8px;border-radius:6px;border:1px solid #2b2e33;background:#131417;color:#e3e5e8;font:inherit;font-size:12.5px;color-scheme:dark}
-.term .tmjh{font-size:11px;color:#979ca5;line-height:1.4}
-.term .tmjc{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#979ca5}
-.term .tmjci{width:64px;height:24px;padding:0 6px;border-radius:6px;border:1px solid #2b2e33;background:#131417;color:#e3e5e8;font:inherit;font-size:12px;text-align:right}.term .tmjs{color:#979ca5;font-size:11.5px;flex-basis:100%}.term .tmjs.bad{color:#f23645}
-.term .tmt{display:grid;grid-template-columns:58px 1fr auto;column-gap:8px;row-gap:1px;padding:5px 0;border-top:1px solid #222428;font-size:12px;font-variant-numeric:tabular-nums}
-.term .tmt .tt{color:#979ca5;font-size:11px}.term .tmt .ts{font-weight:500}.term .tmt .ts.b{color:#2962ff}.term .tmt .ts.s{color:#f23645}
-.term .tmt .tp{text-align:right;font-weight:500}
-.term .tmjr{margin-left:6px;height:18px;padding:0 6px;border-radius:5px;border:1px solid #2b2e33;background:#1a1c1f;color:#b3b7bf;font-size:10.5px;cursor:pointer}.term .tmjr:hover{color:#fff;border-color:#4a4e56}.term .tmt .tx{grid-column:2/4;color:#979ca5;font-size:11px}
+.term .tmjg input,.term .tmjg select{width:100%;min-width:0;box-sizing:border-box;height:28px;padding:0 8px;border-radius:5px;border:1px solid #2b2e33;background:#131417;color:#e3e5e8;font:inherit;font-size:12.5px;color-scheme:dark}
+.term .tmjadd{height:28px;border-radius:5px;border:1px solid #2b2e33;background:#202226;color:#e3e5e8;cursor:pointer;font-size:12px}.term .tmjadd:hover{background:#26292d}
 /* 08.12: Simulator | Quantower, account, LIVE, confirmation */
 .term .tmmode{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#0e0f11;border:1px solid #2b2e33;border-radius:6px;padding:2px;flex:0 0 auto}
 .term .tmmode button{display:flex;align-items:center;justify-content:center;gap:8px;height:28px;border:0;border-radius:4px;background:none;color:#979ca5;cursor:pointer;font-weight:500}
@@ -5811,21 +5823,23 @@ function buildTerm(P){
 <div class="tmstat" aria-live="polite"></div>
 <div class="tmpos"><span>${U?'Позиція':'Position'}</span><b class="tpq"></b><span>${U?'Відкритий P&L':'Open P&L'}</span><b class="tpp"></b><span>${U?'Сьогодні':'Today'}</span><b class="tps"></b></div>
 <div class="tmacts"><button type="button" data-a="flat" title="Shift F">${U?'Закрити':'Flatten'}</button><button type="button" data-a="rev" title="Shift R">${U?'Розвернути':'Reverse'}</button><button type="button" data-a="cxl" title="Shift X">${U?'Скас. всі':'Cancel all'}</button></div>
-<div class="tmoh">${U?'Робочі ордери':'Working orders'}</div><div class="tmords"></div>
-<div class="tmoh tmhh"><span>${U?'Історія угод':'Trade history'}</span><b class="tmhs"></b></div><div class="tmhist"></div>
-<div class="tmj"><label class="tmsw"><input type="checkbox" class="tmjon"><span>${U?'Авто-журнал з фото':'Auto-journal with pictures'}</span></label><button type="button" data-a="jdir" class="tmjb"></button><span class="tmjs"></span>
-<label class="tmjc">${U?'Комісія $ за контракт (одна сторона)':'Commission $ per contract per side'}<input class="tmjci" inputmode="decimal"></label>
-<button type="button" data-a="jman" class="tmjb tmjm">${U?'+ Угода вручну':'+ Add a trade by hand'}</button>
+<div class="tmoh tmohw">${U?'Робочі ордери':'Working orders'}</div><div class="tmords"></div>
+<div class="tmhh"><span>${U?'Угоди':'Trades'}</span><b class="tmhs"></b></div><div class="tmhist"></div>
+<div class="tmj"><div class="tmjrow"><i class="tmjdot"></i><span class="tmjs"></span><button type="button" data-a="jdir" class="tmjb need" hidden></button><button type="button" data-a="jset" class="tmjg2" aria-expanded="false" title="${U?'Журнал: налаштування':'Journal settings'}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="tmjp" hidden>
+<label class="tmjl"><span>${U?'Авто-журнал з фото':'Auto-journal with pictures'}</span><input type="checkbox" class="tmjon"></label>
+<div class="tmjl"><span>${U?'Папка':'Folder'}</span><button type="button" data-a="jpick" class="tmja tmjfn"></button></div>
+<label class="tmjl"><span>${U?'Комісія, $ / контракт / сторона':'Commission, $ / contract / side'}</span><input class="tmjci" inputmode="decimal"></label>
+<button type="button" data-a="jman" class="tmja">${U?'+ Додати угоду вручну':'+ Add a trade by hand'}</button>
 <div class="tmjf" hidden><div class="tmjg">
 <label>${U?'Сторона':'Side'}<select data-j="side"><option value="-1">${U?'Шорт':'Short'}</option><option value="1">${U?'Лонг':'Long'}</option></select></label>
 <label>${U?'Контракти':'Contracts'}<input data-j="qty" inputmode="numeric" value="1"></label>
-<label>${U?'Ціна входу':'Entry price'}<input data-j="px0" inputmode="decimal"></label>
-<label>${U?'Ціна виходу':'Exit price'}<input data-j="px1" inputmode="decimal"></label>
+<label>${U?'Вхід':'Entry'}<input data-j="px0" inputmode="decimal" placeholder="${U?'ціна':'price'}"></label>
+<label>${U?'Вихід':'Exit'}<input data-j="px1" inputmode="decimal" placeholder="${U?'ціна':'price'}"></label>
 <label>${U?'Час входу':'Entry time'}<input data-j="tm0" type="time" step="1"></label>
 <label>${U?'Час виходу':'Exit time'}<input data-j="tm1" type="time" step="1"></label>
 <label class="tmjd">${U?'Дата':'Date'}<input data-j="day" type="date"></label></div>
-<div class="tmjh">${U?'Угода з’явиться на графіку (стрілки + пунктир), а в журнал піде з 4 фото. Час — як на твоєму годиннику.':'The trade shows on the chart (arrows + dashed line) and goes to the journal with 4 pictures. Times as on your clock.'}</div>
-<button type="button" data-a="jadd" class="tmjb need">${U?'Додати на графік і в журнал':'Add to the chart and the journal'}</button></div></div>
+<button type="button" data-a="jadd" class="tmjadd">${U?'Додати в журнал':'Add to the journal'}</button></div></div></div>
 <label class="tmcfm"><input type="checkbox" class="tmcfmc"><span>${U?'Підтверджувати кожен справжній ордер':'Confirm every real order'}</span></label>`;
   const q=s=>T.querySelector(s), num=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isFinite(n)?n:null};
   T.addEventListener('click',e=>{
@@ -5837,6 +5851,8 @@ function buildTerm(P){
     if(b.dataset.a==='jman'){const f=T.querySelector('.tmjf'); f.hidden=!f.hidden; const d=T.querySelector('[data-j=day]'); if(!d.value) d.value=jrnLocalDate(Date.now()); return}
     if(b.dataset.a==='jadd'){jrnManual(T); return}
     if(b.dataset.a==='jdir'){if(JRN.dir&&JRN.perm!=='granted') jrnFlush(true); else jrnPick(); return}
+    if(b.dataset.a==='jpick'){jrnPick(); return}
+    if(b.dataset.a==='jset'){const p=T.querySelector('.tmjp'); p.hidden=!p.hidden; b.setAttribute('aria-expanded',!p.hidden); return}
     if(b.dataset.side){termSet({side:+b.dataset.side,px:null}); return}   // the draft starts at the current market each time
     if(b.dataset.type){termSet({type:b.dataset.type,px:null}); return}
     if(b.dataset.q){ACC.qty=+b.dataset.q; saveAcc(); termSet({}); syncTradeBars(true); return}
@@ -5912,26 +5928,25 @@ function renderTerm(P){
   if(T._ov!==ov){T._ov=ov; const box=q('.tmords');
     box.innerHTML=BRK.orders.length?BRK.orders.map(o=>{const r=o.role==='tp'?(U?'Ціль':'Target'):o.role==='sl'?(U?'Стоп':'Stop'):o.type==='LMT'?(U?'Ліміт':'Limit'):o.type==='STP'?(U?'Стоп':'Stop'):(U?'Ринок':'Mkt');
       return `<div class="tmo"><span class="${o.role==='sl'?'dn':o.role==='tp'?'up':o.side>0?'bs':'ss'}">${r}</span><span>${o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')} ${o.qty-o.filled} @ ${fP(o.px)}</span><button type="button" data-oid="${o.id}" aria-label="${U?'Скасувати ордер':'Cancel order'}">×</button></div>`}).join('')
-      :`<div class="tmo0">${U?'Немає робочих ордерів':'No working orders'}</div>`}
+      :''; q('.tmohw').hidden=!BRK.orders.length}
   // 14.12 (user: «додай в термінал історію угод»): closed trades of this symbol, newest first; the header shows today's total
   const FL=BRK.fills, hk=FL.length+'|'+(FL.length?FL[FL.length-1].t+':'+FL[FL.length-1].qty:'')+'|'+LANG+'|'+LQ+'|'+DCFG.sym+'|'+LV.acc;
-  {const jb=q('.tmjb'), js=q('.tmjs'), cb=q('.tmjon'); if(cb.checked!==JRN.on) cb.checked=JRN.on; val('.tmjci',jrnComm().toFixed(2));
+  {const jb=q('.tmjb'), cb=q('.tmjon'), box=q('.tmj'); if(cb.checked!==JRN.on) cb.checked=JRN.on; val('.tmjci',jrnComm().toFixed(2));
    const need=JRN.on&&(!JRN.dir||JRN.perm!=='granted'), wait=JRN.timers.size;
-   set('.tmjb',!JRN.dir?(U?'Вибрати папку':'Pick the folder'):JRN.perm!=='granted'?(U?'Дозволити запис':'Allow writing'):(U?'Змінити папку':'Change folder'));
-   jb.classList.toggle('need',need); jb.hidden=!JRN.on;
-   const st=!JRN.on?(U?'Вимкнено':'Off'):JRN.err?(U?'Помилка: ':'Error: ')+JRN.err:
-     [JRN.dir?(U?'Папка: ':'Folder: ')+JRN.dir.name:(U?'Папку ще не вибрано':'No folder yet'),
-      wait?(U?`фото через ~1 хв: ${wait}`:`pictures in ~1 min: ${wait}`):'', JRN.pend?(U?`чекають запису: ${JRN.pend}`:`waiting: ${JRN.pend}`):'', (U?'записано: ':'saved: ')+JRN.ok].filter(Boolean).join(' · ');
-   set('.tmjs',st); js.classList.toggle('bad',!!JRN.err||(JRN.on&&JRN.pend>0&&need))}
+   jb.hidden=!need; set('.tmjb',!JRN.dir?(U?'Вибрати папку':'Pick folder'):(U?'Дозволити запис':'Allow writing'));
+   set('.tmjfn',JRN.dir?JRN.dir.name:(U?'вибрати…':'pick…'));
+   const st=!JRN.on?'off':JRN.err?'err':need?'need':wait||JRN.pend?'wait':'on'; if(box.dataset.st!==st) box.dataset.st=st;
+   set('.tmjs',(U?'Журнал':'Journal')+' · '+(st==='off'?(U?'вимкнено':'off'):st==='err'?JRN.err:need?(U?'немає доступу до папки':'no folder access'):
+     wait?(U?'фото за ~1 хв':'pictures in ~1 min'):JRN.pend?(U?`чекає: ${JRN.pend}`:`waiting: ${JRN.pend}`):(U?`авто · ${JRN.ok}`:`auto · ${JRN.ok}`)))}
   if(T._hk!==hk){T._hk=hk; const {trips}=roundTrips(chartFills()), box=q('.tmhist'), today=Math.floor(sim.t/DAY);
     const tm=(ms,t)=>ms?new Date(ms).toLocaleTimeString(U?'uk-UA':'en-GB',{hour:'2-digit',minute:'2-digit'}):clock(t,false);
-    const day=trips.filter(r=>Math.floor(r.t1/DAY)===today), tot=day.reduce((a,r)=>a+r.pnl,0), hs=q('.tmhs');
-    hs.textContent=day.length?`${U?'Сьогодні':'Today'} ${day.length} · ${tot>=0?'+':'−'}$${Math.abs(tot).toFixed(2)}`:''; hs.className='tmhs '+(tot>0?'up':tot<0?'dn':'');
+    const net=r=>r.pnl-jrnComm()*r.maxQ*2;   // after commissions, like the broker and the journal
+    const day=trips.filter(r=>Math.floor(r.t1/DAY)===today), tot=day.reduce((a,r)=>a+net(r),0), hs=q('.tmhs');
+    hs.textContent=day.length?`${U?'сьогодні':'today'} ${day.length} · ${tot>=0?'+':'−'}$${Math.abs(tot).toFixed(2)}`:''; hs.className='tmhs '+(tot>0?'up':tot<0?'dn':'');
     const px=v=>Math.abs(v-Math.round(v))<1e-6?fP(v):(v*TICK).toFixed(DEC+2);
-    box.innerHTML=trips.length?trips.slice(-100).reverse().map(r=>{const d=Math.round((r.t1-r.t0)), dur=d<60?d+'s':d<3600?Math.floor(d/60)+'m '+(d%60)+'s':(d/3600).toFixed(1)+'h';
-      return `<div class="tmt"><span class="tt">${tm(r.ms0,r.t0)}</span><span class="ts ${r.side>0?'b':'s'}">${r.side>0?(U?'Лонг':'Long'):(U?'Шорт':'Short')} ${r.maxQ}</span><span class="tp ${r.pnl>0?'up':r.pnl<0?'dn':''}">${r.pnl>=0?'+':'−'}$${Math.abs(r.pnl).toFixed(2)}</span>
-      <span class="tt">${tm(r.ms1,r.t1)}</span><span class="tx">${px(r.entry)} → ${px(r.exit)} · ${((r.exit-r.entry)*r.side).toFixed(1)} ${U?'т':'t'} · ${dur}${r.ms0&&r.ms1&&LQ?` <button type="button" class="tmjr" data-jt="${r.ms0}|${r.ms1}" title="${U?'Зробити фото ще раз і замінити їх у журналі':'Take the pictures again and replace them in the journal'}">${U?'↻ фото в журнал':'↻ pictures to journal'}</button>`:''}</span></div>`}).join('')
-      :`<div class="tmo0">${U?'Ще немає закритих угод':'No closed trades yet'}</div>`}
+    box.innerHTML=trips.slice(-100).reverse().map(r=>{const v=net(r), d=Math.round(r.t1-r.t0), dur=d<60?d+'s':d<3600?Math.floor(d/60)+'m':(d/3600).toFixed(1)+'h';
+      return `<div class="tmt" title="${tm(r.ms0,r.t0)} → ${tm(r.ms1,r.t1)} · ${dur} · ${((r.exit-r.entry)*r.side).toFixed(1)} ${U?'т':'t'}"><span class="tt">${tm(r.ms1,r.t1)}</span><span class="ts ${r.side>0?'b':'s'}">${r.side>0?(U?'Лонг':'Long'):(U?'Шорт':'Short')} ${r.maxQ}</span><span class="tx">${px(r.entry)} → ${px(r.exit)}</span><span class="tp ${v>0?'up':v<0?'dn':''}">${v>=0?'+':'−'}$${Math.abs(v).toFixed(2)}</span>${r.ms0&&r.ms1&&LQ?`<button type="button" class="tmjr" data-jt="${r.ms0}|${r.ms1}" title="${U?'Зробити фото ще раз і замінити в журналі':'Re-take the pictures for the journal'}" aria-label="${U?'Фото ще раз':'Re-take pictures'}">↻</button>`:'<span></span>'}</div>`}).join('');
+    q('.tmhh').hidden=!trips.length}
 }
 // the draft on a chart, drawn like the user's TradingView (25.11, variant 2 without ticks):
 // entry  [Купівля] [ТП | СЛ] [1 | Ліміт | ×]   TP [1 | +2.47 USD | ×]   SL [1 | −3.20 USD | ×]
