@@ -179,7 +179,9 @@ button{background:none;border:0;cursor:pointer}
 .term .tmjf{flex-basis:100%;display:flex;flex-direction:column;gap:8px;padding:8px 0 2px}.term .tmjg{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
 .term .tmjg label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#979ca5;min-width:0}.term .tmjg .tmjd{grid-column:1/3}
 .term .tmjg input,.term .tmjg select{width:100%;min-width:0;box-sizing:border-box;height:28px;padding:0 8px;border-radius:6px;border:1px solid #2b2e33;background:#131417;color:#e3e5e8;font:inherit;font-size:12.5px;color-scheme:dark}
-.term .tmjh{font-size:11px;color:#979ca5;line-height:1.4}.term .tmjs{color:#979ca5;font-size:11.5px;flex-basis:100%}.term .tmjs.bad{color:#f23645}
+.term .tmjh{font-size:11px;color:#979ca5;line-height:1.4}
+.term .tmjc{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#979ca5}
+.term .tmjci{width:64px;height:24px;padding:0 6px;border-radius:6px;border:1px solid #2b2e33;background:#131417;color:#e3e5e8;font:inherit;font-size:12px;text-align:right}.term .tmjs{color:#979ca5;font-size:11.5px;flex-basis:100%}.term .tmjs.bad{color:#f23645}
 .term .tmt{display:grid;grid-template-columns:58px 1fr auto;column-gap:8px;row-gap:1px;padding:5px 0;border-top:1px solid #222428;font-size:12px;font-variant-numeric:tabular-nums}
 .term .tmt .tt{color:#979ca5;font-size:11px}.term .tmt .ts{font-weight:500}.term .tmt .ts.b{color:#2962ff}.term .tmt .ts.s{color:#f23645}
 .term .tmt .tp{text-align:right;font-weight:500}.term .tmt .tx{grid-column:2/4;color:#979ca5;font-size:11px}
@@ -5810,6 +5812,7 @@ function buildTerm(P){
 <div class="tmoh">${U?'Робочі ордери':'Working orders'}</div><div class="tmords"></div>
 <div class="tmoh tmhh"><span>${U?'Історія угод':'Trade history'}</span><b class="tmhs"></b></div><div class="tmhist"></div>
 <div class="tmj"><label class="tmsw"><input type="checkbox" class="tmjon"><span>${U?'Авто-журнал з фото':'Auto-journal with pictures'}</span></label><button type="button" data-a="jdir" class="tmjb"></button><span class="tmjs"></span>
+<label class="tmjc">${U?'Комісія $ за контракт (одна сторона)':'Commission $ per contract per side'}<input class="tmjci" inputmode="decimal"></label>
 <button type="button" data-a="jman" class="tmjb tmjm">${U?'+ Угода вручну':'+ Add a trade by hand'}</button>
 <div class="tmjf" hidden><div class="tmjg">
 <label>${U?'Сторона':'Side'}<select data-j="side"><option value="-1">${U?'Шорт':'Short'}</option><option value="1">${U?'Лонг':'Long'}</option></select></label>
@@ -5845,6 +5848,7 @@ function buildTerm(P){
     if(t.classList.contains('tmch')){const P2=panes.find(x=>String(x.S.uid)===t.value); if(P2) setTradePane(P2); return}
     if(t.classList.contains('tmaccsel')){LV.acc=t.value||null; saveLive(); LV.objs.clear(); lvSync(); termDirty(); return}
     if(t.classList.contains('tmcfmc')){LV.confirm=t.checked; saveLive(); return}
+    if(t.classList.contains('tmjci')){const v=parseFloat(String(t.value).replace(',','.')); if(isFinite(v)&&v>=0){JRN.comm[DCFG.sym]=v; jrnSave()} termDirty(); return}
     if(t.classList.contains('tmjon')){JRN.on=t.checked; if(JRN.on) JRN.since=Date.now(); jrnSave(); termDirty(); return}
     if(t.dataset.k){TERM[t.dataset.k]=t.checked; termSet({}); return}
     if(t.classList.contains('tmpx')){const v=num(t.value); if(v!=null){const p=Math.round(v/TICK); termSet({px:p,type:TERM.type==='MKT'?typeFor(TERM.side,p):TERM.type})} else termDirty()}
@@ -5907,7 +5911,7 @@ function renderTerm(P){
       :`<div class="tmo0">${U?'Немає робочих ордерів':'No working orders'}</div>`}
   // 14.12 (user: «додай в термінал історію угод»): closed trades of this symbol, newest first; the header shows today's total
   const FL=BRK.fills, hk=FL.length+'|'+(FL.length?FL[FL.length-1].t+':'+FL[FL.length-1].qty:'')+'|'+LANG+'|'+LQ+'|'+DCFG.sym+'|'+LV.acc;
-  {const jb=q('.tmjb'), js=q('.tmjs'), cb=q('.tmjon'); if(cb.checked!==JRN.on) cb.checked=JRN.on;
+  {const jb=q('.tmjb'), js=q('.tmjs'), cb=q('.tmjon'); if(cb.checked!==JRN.on) cb.checked=JRN.on; val('.tmjci',jrnComm().toFixed(2));
    const need=JRN.on&&(!JRN.dir||JRN.perm!=='granted'), wait=JRN.timers.size;
    set('.tmjb',!JRN.dir?(U?'Вибрати папку':'Pick the folder'):JRN.perm!=='granted'?(U?'Дозволити запис':'Allow writing'):(U?'Змінити папку':'Change folder'));
    jb.classList.toggle('need',need); jb.hidden=!JRN.on;
@@ -6087,7 +6091,10 @@ function drawDraft(ctx,g,R,box,P){
 const JRN={on:true,since:0,pend:0,ok:0,err:'',busy:false,dir:null,perm:'',timers:new Map()};
 try{const o=JSON.parse(localStorage.getItem('potik.jrn.v1')||'null')||{}; if(o.on===false) JRN.on=false; JRN.since=+o.since||0; JRN.ok=+o.ok||0}catch(e){}
 if(!JRN.since){JRN.since=Date.now(); }
-const jrnSave=()=>{try{localStorage.setItem('potik.jrn.v1',JSON.stringify({on:JRN.on,since:JRN.since,ok:JRN.ok}))}catch(e){}};
+// commission per contract per side, by symbol (14.12: «пиши чистий»; Lucid took $8 for an 8-lot MNQ round trip → $0.50)
+JRN.comm={MNQ:.5,MES:.5,MYM:.5,M2K:.5}; try{const o=JSON.parse(localStorage.getItem('potik.jrn.v1')||'null')||{}; if(o.comm) Object.assign(JRN.comm,o.comm)}catch(e){}
+const jrnComm=()=>{const v=JRN.comm[DCFG.sym]; return v!=null&&isFinite(v)?+v:0};
+const jrnSave=()=>{try{localStorage.setItem('potik.jrn.v1',JSON.stringify({on:JRN.on,since:JRN.since,ok:JRN.ok,comm:JRN.comm}))}catch(e){}};
 jrnSave();
 let JRN_DONE=new Set(); try{JRN_DONE=new Set(JSON.parse(localStorage.getItem('potik.jrn.done')||'[]'))}catch(e){}
 const jrnDoneSave=()=>{try{localStorage.setItem('potik.jrn.done',JSON.stringify([...JRN_DONE].slice(-500)))}catch(e){}};
@@ -6159,7 +6166,8 @@ async function jrnCapture(key,r){
   const px=v=>+(v*TICK).toFixed(DEC+2);
   const rec={v:1,id:'potik-'+String(a.id).replace(/[^\w.-]/g,'_')+'-'+r.ms0+'-'+r.ms1,source:'Potik',account:{id:a.id,name:a.name||a.id},
     symbol:DCFG.sym,contract:TAB_SYM||SYM,side:r.side>0?'long':'short',qty:r.maxQ,entry:px(r.entry),exit:px(r.exit),
-    ticks:+((r.exit-r.entry)*r.side).toFixed(2),pnl:+r.pnl.toFixed(2),usdTick:usdTick(),t0:r.ms0,t1:r.ms1,date:jrnLocalDate(r.ms0),
+    ticks:+((r.exit-r.entry)*r.side).toFixed(2),gross:+r.pnl.toFixed(2),comm:+(jrnComm()*r.maxQ*2).toFixed(2),
+    net:+(r.pnl-jrnComm()*r.maxQ*2).toFixed(2),pnl:+(r.pnl-jrnComm()*r.maxQ*2).toFixed(2),usdTick:usdTick(),t0:r.ms0,t1:r.ms1,date:jrnLocalDate(r.ms0),
     rev:Date.now(),shots:jrnShots(r)};
   await jKv('q','put',rec.id,rec); jrnFlush(false);
 }
