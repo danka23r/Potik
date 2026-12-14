@@ -173,6 +173,9 @@ button{background:none;border:0;cursor:pointer}
 .term .tmhh{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}.term .tmhs{font-weight:500;font-size:12px;font-variant-numeric:tabular-nums}
 .term .tmhs.up,.term .tmt .up{color:#22ab94}.term .tmhs.dn,.term .tmt .dn{color:#f23645}
 .term .tmhist{max-height:260px;overflow-y:auto;scrollbar-width:thin}
+.term .tmj{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;padding-top:8px;border-top:1px solid #222428;font-size:12px}
+.term .tmjb{height:24px;padding:0 10px;border-radius:6px;border:1px solid #2b2e33;background:#1a1c1f;color:#e3e5e8;cursor:pointer;font-size:12px}.term .tmjb:hover{border-color:#4a4e56}
+.term .tmjb.need{border-color:#f7a21b;color:#f7a21b}.term .tmjs{color:#979ca5;font-size:11.5px;flex-basis:100%}.term .tmjs.bad{color:#f23645}
 .term .tmt{display:grid;grid-template-columns:58px 1fr auto;column-gap:8px;row-gap:1px;padding:5px 0;border-top:1px solid #222428;font-size:12px;font-variant-numeric:tabular-nums}
 .term .tmt .tt{color:#979ca5;font-size:11px}.term .tmt .ts{font-weight:500}.term .tmt .ts.b{color:#2962ff}.term .tmt .ts.s{color:#f23645}
 .term .tmt .tp{text-align:right;font-weight:500}.term .tmt .tx{grid-column:2/4;color:#979ca5;font-size:11px}
@@ -1828,7 +1831,7 @@ function lvMsg(x){
   if(x.type==='fill'){
     if(x.acc!==LV.acc) return;
     const px=Math.round(x.price/TICK), t=Math.max(0,sim.t-Math.max(0,(Date.now()-(+x.t||Date.now()))/1000));
-    LV.fills.push({t,ms:+x.t||Date.now(),sym:DCFG.sym,acc:x.acc,side:x.side,qty:x.qty,px,id:0,type:'',role:'',pnl:x.pnl||0,comm:0}); if(LV.fills.length>3000) LV.fills.shift(); saveFills();
+    LV.fills.push({t,ms:+x.t||Date.now(),sym:DCFG.sym,acc:x.acc,side:x.side,qty:x.qty,px,id:0,type:'',role:'',pnl:x.pnl||0,comm:0}); if(LV.fills.length>3000) LV.fills.shift(); saveFills(); setTimeout(jrnScan,0);
     toast(`${x.side>0?lvT('Bought','Куплено'):lvT('Sold','Продано')} ${x.qty} @ ${fP(px)} · Quantower`,x.side>0?'buy':'sell'); beep(x.side>0?660:520);
     brkChanged(); return;
   }
@@ -5802,12 +5805,14 @@ function buildTerm(P){
 <div class="tmacts"><button type="button" data-a="flat" title="Shift F">${U?'Закрити':'Flatten'}</button><button type="button" data-a="rev" title="Shift R">${U?'Розвернути':'Reverse'}</button><button type="button" data-a="cxl" title="Shift X">${U?'Скас. всі':'Cancel all'}</button></div>
 <div class="tmoh">${U?'Робочі ордери':'Working orders'}</div><div class="tmords"></div>
 <div class="tmoh tmhh"><span>${U?'Історія угод':'Trade history'}</span><b class="tmhs"></b></div><div class="tmhist"></div>
+<div class="tmj"><label class="tmsw"><input type="checkbox" class="tmjon"><span>${U?'Авто-журнал з фото':'Auto-journal with pictures'}</span></label><button type="button" data-a="jdir" class="tmjb"></button><span class="tmjs"></span></div>
 <label class="tmcfm"><input type="checkbox" class="tmcfmc"><span>${U?'Підтверджувати кожен справжній ордер':'Confirm every real order'}</span></label>`;
   const q=s=>T.querySelector(s), num=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isFinite(n)?n:null};
   T.addEventListener('click',e=>{
     const b=e.target.closest('button'); if(!b) return;
     if(b.dataset.mode){setLiveMode(b.dataset.mode); termSet({}); return}
     if(b.dataset.a==='retry'){lvClose(); lvConnect(); termDirty(); return}
+    if(b.dataset.a==='jdir'){if(JRN.dir&&JRN.perm!=='granted') jrnFlush(true); else jrnPick(); return}
     if(b.dataset.side){termSet({side:+b.dataset.side,px:null}); return}   // the draft starts at the current market each time
     if(b.dataset.type){termSet({type:b.dataset.type,px:null}); return}
     if(b.dataset.q){ACC.qty=+b.dataset.q; saveAcc(); termSet({}); syncTradeBars(true); return}
@@ -5823,6 +5828,7 @@ function buildTerm(P){
     if(t.classList.contains('tmch')){const P2=panes.find(x=>String(x.S.uid)===t.value); if(P2) setTradePane(P2); return}
     if(t.classList.contains('tmaccsel')){LV.acc=t.value||null; saveLive(); LV.objs.clear(); lvSync(); termDirty(); return}
     if(t.classList.contains('tmcfmc')){LV.confirm=t.checked; saveLive(); return}
+    if(t.classList.contains('tmjon')){JRN.on=t.checked; if(JRN.on) JRN.since=Date.now(); jrnSave(); termDirty(); return}
     if(t.dataset.k){TERM[t.dataset.k]=t.checked; termSet({}); return}
     if(t.classList.contains('tmpx')){const v=num(t.value); if(v!=null){const p=Math.round(v/TICK); termSet({px:p,type:TERM.type==='MKT'?typeFor(TERM.side,p):TERM.type})} else termDirty()}
     else if(t.classList.contains('tmq')){const v=Math.round(num(t.value)||0); if(v>=1&&v<=999){ACC.qty=v; saveAcc(); syncTradeBars(true)} termSet({})}
@@ -5884,6 +5890,14 @@ function renderTerm(P){
       :`<div class="tmo0">${U?'Немає робочих ордерів':'No working orders'}</div>`}
   // 14.12 (user: «додай в термінал історію угод»): closed trades of this symbol, newest first; the header shows today's total
   const FL=BRK.fills, hk=FL.length+'|'+(FL.length?FL[FL.length-1].t+':'+FL[FL.length-1].qty:'')+'|'+LANG+'|'+LQ+'|'+DCFG.sym+'|'+LV.acc;
+  {const jb=q('.tmjb'), js=q('.tmjs'), cb=q('.tmjon'); if(cb.checked!==JRN.on) cb.checked=JRN.on;
+   const need=JRN.on&&(!JRN.dir||JRN.perm!=='granted'), wait=JRN.timers.size;
+   set('.tmjb',!JRN.dir?(U?'Вибрати папку':'Pick the folder'):JRN.perm!=='granted'?(U?'Дозволити запис':'Allow writing'):(U?'Змінити папку':'Change folder'));
+   jb.classList.toggle('need',need); jb.hidden=!JRN.on;
+   const st=!JRN.on?(U?'Вимкнено':'Off'):JRN.err?(U?'Помилка: ':'Error: ')+JRN.err:
+     [JRN.dir?(U?'Папка: ':'Folder: ')+JRN.dir.name:(U?'Папку ще не вибрано':'No folder yet'),
+      wait?(U?`фото через ~1 хв: ${wait}`:`pictures in ~1 min: ${wait}`):'', JRN.pend?(U?`чекають запису: ${JRN.pend}`:`waiting: ${JRN.pend}`):'', (U?'записано: ':'saved: ')+JRN.ok].filter(Boolean).join(' · ');
+   set('.tmjs',st); js.classList.toggle('bad',!!JRN.err||(JRN.on&&JRN.pend>0&&need))}
   if(T._hk!==hk){T._hk=hk; const {trips}=roundTrips(chartFills()), box=q('.tmhist'), today=Math.floor(sim.t/DAY);
     const tm=(ms,t)=>ms?new Date(ms).toLocaleTimeString(U?'uk-UA':'en-GB',{hour:'2-digit',minute:'2-digit'}):clock(t,false);
     const day=trips.filter(r=>Math.floor(r.t1/DAY)===today), tot=day.reduce((a,r)=>a+r.pnl,0), hs=q('.tmhs');
@@ -6042,6 +6056,111 @@ function drawDraft(ctx,g,R,box,P){
   g.tvp.push({y:yE,x0:xl,x1:grp.x0});
   g.ord.push({kind:'draft',id:0,y:yE,x0:xl,x1:grp.x1,cx0:grp.cx<0?-9:grp.cx,cx1:grp.cx<0?-9:grp.cx+20});
 }
+
+/* ---------- 14.12: auto-journal (user: «автоматично записувати угоди в журнал + 4 фото») ----------
+   Every closed live trade (flat → position → flat on the Quantower account) waits ~60 s, so the chart shows what came after the exit,
+   then gets four pictures drawn off screen from this chart's own settings, the way the user takes them by hand:
+     1 «Day»   — the whole session in 1-minute candles with the volume profile and VWAP,
+     2 «Zoom»  — about an hour before the entry to half an hour after the exit, candles, profile, VWAP and CVD,
+     3 «CVD»   — ~40 bars of compact footprint cells with CVD and the bar statistics,
+     4 «Prints» — ~22 bars of the full footprint (the prints) around the trade.
+   The trade and its pictures go as one JSON file into a folder the user picks once (Chrome asks to allow writing there);
+   the Trading Journal's desktop app reads that folder and files each trade into its day. Until the folder may be written,
+   finished trades wait in this browser (IndexedDB), nothing is lost on a reload. */
+const JRN={on:true,since:0,pend:0,ok:0,err:'',busy:false,dir:null,perm:'',timers:new Map()};
+try{const o=JSON.parse(localStorage.getItem('potik.jrn.v1')||'null')||{}; if(o.on===false) JRN.on=false; JRN.since=+o.since||0; JRN.ok=+o.ok||0}catch(e){}
+if(!JRN.since){JRN.since=Date.now(); }
+const jrnSave=()=>{try{localStorage.setItem('potik.jrn.v1',JSON.stringify({on:JRN.on,since:JRN.since,ok:JRN.ok}))}catch(e){}};
+jrnSave();
+let JRN_DONE=new Set(); try{JRN_DONE=new Set(JSON.parse(localStorage.getItem('potik.jrn.done')||'[]'))}catch(e){}
+const jrnDoneSave=()=>{try{localStorage.setItem('potik.jrn.done',JSON.stringify([...JRN_DONE].slice(-500)))}catch(e){}};
+// a tiny IndexedDB key-value store: the folder handle and the queue of finished trades
+function jIdb(){return new Promise((res,rej)=>{const r=indexedDB.open('potik.jrn',1); r.onupgradeneeded=()=>{r.result.createObjectStore('kv'); r.result.createObjectStore('q')}; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error)})}
+async function jKv(store,op,k,v){const d=await jIdb(); return new Promise(res=>{const t=d.transaction(store,op==='get'||op==='keys'?'readonly':'readwrite'), s=t.objectStore(store);
+  const q=op==='get'?s.get(k):op==='keys'?s.getAllKeys():op==='del'?s.delete(k):s.put(v,k); q.onsuccess=()=>res(op==='put'||op==='del'?true:q.result); q.onerror=()=>res(null)})}
+const jrnLocalDate=ms=>{const d=new Date(ms); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+// a chart window built off screen from the trading chart's settings; mod changes the copy
+function jrnPane(mod){
+  const src=tradePane()||panes.find(isChartP); const c=JSON.parse(JSON.stringify(src?paneCfg(src):{bt:'1m'}));
+  Object.assign(c,{view:'chart',dom:false,float:null,min:false,bt:'1m'}); c.ind=c.ind||{}; mod(c.ind); return makePane(c);
+}
+// draws bars a..b (inclusive) across the plot; two passes, the second with the real right edge R
+function jrnDraw(P,a,b,W,H,minW){
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d'), B=bars('1m'), last=B.length-1;
+  a=clamp(a,0,last); b=clamp(b,a,last); let R=W-66-10;
+  for(let k=0;k<2;k++){
+    const bw=Math.max(minW||1,(R-8)/(b-a+1)); Object.assign(P.V,{barW:bw,scroll:b-last,lastN:0,autoY:true,fit:false,hover:null,userY:false});
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H); drawChart(P,ctx,W,H); if(P.V.g) R=P.V.g.R;
+  }
+  return cv;
+}
+const jrnBarAt=t=>{const B=bars('1m'); let lo=0,hi=B.length-1; if(hi<0) return 0; while(lo<hi){const m=(lo+hi+1)>>1; if(B[m].t0<=t) lo=m; else hi=m-1} return lo};
+function jrnShots(r){
+  const B=bars('1m'); if(!B.length) return [];
+  const W=1920, H=1080, i0=jrnBarAt(r.t0), i1=jrnBarAt(r.t1), d=Math.floor(r.t0/DAY);
+  let da=i0, db=i1; while(da>0&&Math.floor(B[da-1].t0/DAY)===d) da--; while(db<B.length-1&&Math.floor(B[db+1].t0/DAY)===d) db++;
+  const mid=(i0+i1)>>1, out=[], jpg=cv=>cv.toDataURL('image/jpeg',.9);
+  const span=(n,c)=>[c-Math.floor(n/2),c+Math.ceil(n/2)-1];
+  try{
+    let P=jrnPane(I=>{I.fp={...(I.fp||{}),on:false}; I.prof={...(I.prof||{}),on:true}; I.vwap={...(I.vwap||{}),on:true}; I.cvd={...(I.cvd||{}),on:false}; I.stats={...(I.stats||{}),on:false}});
+    out.push({name:'Day',data:jpg(jrnDraw(P,da,db,W,H))});
+    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:false}; I.prof={...(I.prof||{}),on:true}; I.vwap={...(I.vwap||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:false}});
+    out.push({name:'Zoom',data:jpg(jrnDraw(P,Math.max(da,i0-60),Math.min(B.length-1,i1+30),W,H))});
+    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true,lod:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:true}});
+    {const F=P.S.ind.fp, n=Math.max(i1-i0+20,46), [a,b]=span(n,mid); P.S.ind.fp.minBar=Math.max(F.minBar||60,(W-76)/n+2); out.push({name:'CVD',data:jpg(jrnDraw(P,a,b,W,H))})}
+    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:true}});
+    {const F=P.S.ind.fp, n=Math.max(12,Math.min(26,i1-i0+10)), [a,b]=span(n,mid); F.minBar=Math.min(F.minBar||60,(W-76)/n-1); out.push({name:'Prints',data:jpg(jrnDraw(P,a,b,W,H,F.minBar))})}
+  }catch(e){console.warn('journal shots',e)}
+  return out;
+}
+// closed live trades of this chart that are new since the feature was switched on
+function jrnScan(){
+  if(!JRN.on||LV.mode!=='qt') return;
+  const {trips}=roundTrips(chartFills());
+  for(const r of trips){
+    if(!r.ms0||!r.ms1||r.ms1<JRN.since) continue;
+    const key=(LV.acc||'')+'|'+DCFG.sym+'|'+r.ms0+'|'+r.ms1; if(JRN_DONE.has(key)||JRN.timers.has(key)) continue;
+    JRN.timers.set(key,setTimeout(()=>jrnCapture(key,r),60000)); termDirty();
+  }
+}
+async function jrnCapture(key,r){
+  JRN.timers.delete(key); if(JRN_DONE.has(key)) return;
+  JRN_DONE.add(key); jrnDoneSave();
+  const a=lvAccs().find(x=>x.id===LV.acc)||{id:LV.acc||'',name:LV.acc||''};
+  const px=v=>+(v*TICK).toFixed(DEC+2);
+  const rec={v:1,id:'potik-'+String(a.id).replace(/[^\w.-]/g,'_')+'-'+r.ms0+'-'+r.ms1,source:'Potik',account:{id:a.id,name:a.name||a.id},
+    symbol:DCFG.sym,contract:TAB_SYM||SYM,side:r.side>0?'long':'short',qty:r.maxQ,entry:px(r.entry),exit:px(r.exit),
+    ticks:+((r.exit-r.entry)*r.side).toFixed(2),pnl:+r.pnl.toFixed(2),usdTick:usdTick(),t0:r.ms0,t1:r.ms1,date:jrnLocalDate(r.ms0),
+    shots:jrnShots(r)};
+  await jKv('q','put',rec.id,rec); jrnFlush(false);
+}
+// writes the waiting trades into the folder; ask=true only from a click (Chrome asks the user then)
+async function jrnFlush(ask){
+  if(JRN.busy) return; JRN.busy=true;
+  try{
+    const keys=(await jKv('q','keys'))||[]; JRN.pend=keys.length;
+    if(!JRN.dir) JRN.dir=await jKv('kv','get','dir');
+    const h=JRN.dir; if(!h){JRN.perm='none'; return}
+    let p=await h.queryPermission({mode:'readwrite'}); if(p!=='granted'&&ask) p=await h.requestPermission({mode:'readwrite'}); JRN.perm=p;
+    if(p!=='granted'||!keys.length) return;
+    for(const k of keys){
+      const rec=await jKv('q','get',k); if(!rec){await jKv('q','del',k); continue}
+      const fh=await h.getFileHandle(rec.id+'.json',{create:true}), w=await fh.createWritable(); await w.write(JSON.stringify(rec)); await w.close();
+      await jKv('q','del',k); JRN.ok++; jrnSave();
+      toast(lvT(`Journal: ${rec.side} ${rec.qty} · ${rec.pnl>=0?'+':'−'}$${Math.abs(rec.pnl).toFixed(2)} saved with ${rec.shots.length} pictures`,`Журнал: ${rec.side==='long'?'лонг':'шорт'} ${rec.qty} · ${rec.pnl>=0?'+':'−'}$${Math.abs(rec.pnl).toFixed(2)} записано, ${rec.shots.length} фото`),'info');
+    }
+    JRN.pend=((await jKv('q','keys'))||[]).length; JRN.err='';
+  }catch(e){JRN.err=String(e&&e.message||e); console.warn('journal',e)}
+  finally{JRN.busy=false; termDirty()}
+}
+async function jrnPick(){
+  if(!window.showDirectoryPicker){toast(lvT('This browser cannot write to a folder: use Chrome or Edge','Цей браузер не вміє писати в папку: відкрий Потік у Chrome або Edge'),'sell'); return}
+  try{const h=await showDirectoryPicker({id:'potik-journal',mode:'readwrite',startIn:'documents'}); JRN.dir=h; await jKv('kv','put','dir',h); JRN.perm='granted'; termDirty(); jrnFlush(true)}
+  catch(e){if(e&&e.name!=='AbortError') toast(String(e.message||e),'sell')}
+}
+// any click in the page may ask Chrome for the folder again when trades wait (Chrome needs a click for that)
+document.addEventListener('pointerdown',()=>{if(JRN.pend&&JRN.dir&&JRN.perm==='prompt') jrnFlush(true)},true);
+setTimeout(()=>{jrnFlush(false); jrnScan()},3000); setInterval(()=>{jrnScan(); if(JRN.pend) jrnFlush(false)},30000);
 
 /* ---------- Account window: overview, orders, executions, journal, alerts, settings ---------- */
 const AC_TABS=[['overview','Overview'],['orders','Orders'],['execs','Executions'],['journal','Journal'],['alerts','Alerts'],['settings','Settings']];
