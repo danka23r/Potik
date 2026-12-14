@@ -1883,7 +1883,9 @@ function liveAct(kind){
   const ok={cancel_all:lvT('Orders cancelled','Ордери скасовано'),flatten:lvT('Position closed','Позицію закрито'),reverse:lvT('Position reversed','Позицію розвернуто')}[kind];
   // flatten / cancel all are not stopped by a stale chart (they only take risk off); reverse opens a new position, so it is
   if(kind==='reverse'){const why=lvBlock(); if(why){toast(why,'sell'); beep(300,.2); return}
-    const mx=LV.state&&LV.state.maxQty, n=2*Math.abs(BRK.q); if(mx&&n>mx){toast(lvT(`Reverse trades ${n} contracts, PotikBridge allows up to ${mx} per order. Flatten, then place a new order.`,`Розворот — це ${n} контрактів, PotikBridge дозволяє до ${mx} на ордер. Закрий позицію і постав новий ордер.`),'sell'); return}}
+    // 14.12: PotikBridge reverses in two orders (close the position, then open |q| the other way), and checks only |q| against
+    // «Max contracts per order», so the same limit applies here (it used to count 2·|q| and refused a 1-lot reverse at max 1)
+    const mx=LV.state&&LV.state.maxQty, n=Math.abs(BRK.q); if(mx&&n>mx){toast(lvT(`Reverse opens ${n} contracts, PotikBridge allows up to ${mx} per order. Flatten, then place a new order.`,`Розворот відкриває ${n} контр., PotikBridge дозволяє до ${mx} на ордер. Закрий позицію і постав новий ордер.`),'sell'); return}}
   const run=()=>lvSend({type:kind,account:a.id,symbol:DCFG.sym},ok);
   if(!LV.confirm) return run();
   if(kind==='reverse'&&BRK.q) lvConfirm({act:'reverse',rev:true,q:2*Math.abs(BRK.q),pos:BRK.q,side:-Math.sign(BRK.q),acc:a},run);
@@ -5558,19 +5560,47 @@ function drawTrading(ctx,g,R,P){
     ctx.strokeStyle=hexA('#ffd166',.75); ctx.setLineDash([2,3]); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(R,y); ctx.stroke(); ctx.setLineDash([]);
     box(`${LANG==='uk'?'СПОВІЩЕННЯ':'ALERT'} ${fP(a.value/TICK)}`,y,'#ffd166','alert',a.id,R-4);
   }
-  drawDraft(ctx,g,R,box,P);   // 22.11: the Terminal's order draft
   // 25.11 (user: «прибери з іншого графіка», «як у TV, червона / синя рамка, просто Sell / Buy і зліва кількість»):
   // working orders, their pending TP / SL and the position are drawn only on the trading chart, in the TV style of the draft.
+  // 14.12: the draft is drawn after them, so its labels slide left of the position / orders instead of hiding under them (g.tvp)
+  g.tvp=[];
   if(!P||P===tradePane()) drawLiveTV(ctx,g,R);
+  drawDraft(ctx,g,R,box,P);   // 22.11: the Terminal's order draft
   // fills
+  drawFills(ctx,g,R);
+  ctx.restore();
+}
+// 14.12 (user: «ця маленька штучка червона / синя якась не гарна — деталізуй її»): a fill on the chart, TV style —
+// a tick on the exact price across the bar, an arrow with a dark outline pointing at it (buy from below, sell from above)
+// and a small tag «Buy 1 @ 26 620.75» (P&L on a closing fill) when there is room; fills in one bar on one side share one tag
+function drawFills(ctx,g,R){
+  const {yOf,pH}=g, U=LANG==='uk', bw=g.bw||6, seen=new Map(), tags=[];
   for(const f of BRK.fills){
     if(f.t>sim.t) continue;
-    const x=g.xAt(f.t), y=yOf(f.px); if(x<-6||x>R||y<0||y>pH) continue; const up=f.side>0;
-    ctx.fillStyle=up?'#2ee6a6':'#ff5c7a'; ctx.beginPath();
-    if(up){ctx.moveTo(x,y+3); ctx.lineTo(x-5,y+11); ctx.lineTo(x+5,y+11)} else {ctx.moveTo(x,y-3); ctx.lineTo(x-5,y-11); ctx.lineTo(x+5,y-11)}
-    ctx.fill();
+    const x=Math.round(g.xAt(f.t))+.5, y=Math.round(yOf(f.px))+.5; if(x<-10||x>R+10||y<-20||y>pH+20) continue;
+    const up=f.side>0, c=up?TVC.buy:TVC.sell, k=x+'|'+f.side, n=(seen.get(k)||0); seen.set(k,n+1);
+    const off=n*15, hw=Math.max(4,Math.min(bw/2+2,9));
+    // the exact price: a short bar across the candle
+    ctx.fillStyle='rgba(8,9,12,.7)'; ctx.fillRect(x-hw-1,y-1.5,hw*2+2,3); ctx.fillStyle=c; ctx.fillRect(x-hw,y-.5,hw*2,1);
+    // the arrow: tip 3 px from the price, body 11 px, stem
+    const d=up?1:-1, tip=y+d*(3+off), head=tip+d*8, end=tip+d*15;
+    ctx.beginPath(); ctx.moveTo(x,tip); ctx.lineTo(x-6.5,head); ctx.lineTo(x-2.5,head); ctx.lineTo(x-2.5,end); ctx.lineTo(x+2.5,end); ctx.lineTo(x+2.5,head); ctx.lineTo(x+6.5,head); ctx.closePath();
+    ctx.lineJoin='round'; ctx.lineWidth=2.5; ctx.strokeStyle='rgba(8,9,12,.85)'; ctx.stroke(); ctx.fillStyle=c; ctx.fill(); ctx.lineWidth=1; ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.stroke();
+    if(n) {const t=tags.find(q=>q.k===k); if(t){t.qty+=f.qty; t.pnl+=f.pnl||0; t.end=end} continue}
+    tags.push({k,x,end,up,c,qty:f.qty,px:f.px,pnl:f.pnl||0});
   }
-  ctx.restore();
+  // tags: only when they fit and do not cover each other
+  ctx.font=`500 10.5px ${UI}`; ctx.textBaseline='middle'; const used=[];
+  for(const t of tags.reverse()){
+    const txt=`${t.up?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')} ${t.qty} @ ${fP(t.px)}`, pn=t.pnl?` ${t.pnl>0?'+':'−'}$${Math.abs(t.pnl).toFixed(0)}`:'';
+    const w1=ctx.measureText(txt).width, w2=pn?ctx.measureText(pn).width:0, W=Math.ceil(w1+w2)+12, H=16;
+    const x0=Math.round(t.x-W/2)+.5, y0=Math.round(t.up?t.end+3:t.end-3-H)+.5;
+    if(x0<2||x0+W>R||y0<1||y0+H>pH-1) continue;
+    if(used.some(u=>x0<u[2]+3&&x0+W>u[0]-3&&y0<u[3]+2&&y0+H>u[1]-2)) continue; used.push([x0,y0,x0+W,y0+H]);
+    tvRect(ctx,x0,y0,W,H,3); ctx.fillStyle='rgba(12,13,16,.92)'; ctx.fill(); ctx.strokeStyle=hexA(t.c,.85); ctx.lineWidth=1; ctx.stroke();
+    ctx.textAlign='left'; ctx.fillStyle='#e8eaf0'; ctx.fillText(txt,x0+6,y0+H/2+.5);
+    if(pn){ctx.fillStyle=t.pnl>0?TVC.tp:TVC.sell; ctx.fillText(pn,x0+6+w1,y0+H/2+.5)}
+  }
 }
 function orderHit(P,p){
   const g=P.V.g; if(!g||!g.ord) return null;
@@ -5646,8 +5676,10 @@ function syncTradeBars(force){
    the market is a limit, above it a stop). Drag «TP» / «SL» out of the line to set the exits; × hides them. The big button sends the order to the
    broker (for now the Potik simulator; Quantower orders come through PotikBridge later). TP / SL are kept as distances in ticks from the entry. */
 const L2t=(en,uk)=>LANG==='uk'?uk:en;
-const TERM_DEF=()=>({side:1,type:'LMT',tpOn:false,slOn:false,tpOff:40,slOff:20,draft:true});
+const TERM_DEF=()=>({side:1,type:'LMT',tpOn:true,slOn:true,tpOff:40,slOff:20,draft:true});
 let TERM=TERM_DEF(); try{TERM={...TERM,...(JSON.parse(localStorage.getItem('potik.term.v1')||'null')||{})}}catch(e){}
+// 14.12 (user: «коли наставляю лімітку, не можу глянути де буде стоп / тейк»): the draft shows TP and SL from the start (× on a label hides it)
+try{if(!localStorage.getItem('potik.term14')){localStorage.setItem('potik.term14','1'); TERM.tpOn=true; TERM.slOn=true; TERM.draft=true}}catch(e){}
 TERM.px=null; TERM.sending=false;   // the draft price (ticks) is not kept between visits
 const saveTerm=()=>{try{const {px,sending,sendT,...k}=TERM; localStorage.setItem('potik.term.v1',JSON.stringify(k))}catch(e){}};
 const termOpen=()=>panes.some(P=>P.S.view==='term'&&!P.S.min);
@@ -5819,6 +5851,7 @@ function tvGroup(ctx,cells,xr,y,c,o,g){
   const wOf=t=>{const m=/^(.*?)( USD)$/.exec(t); if(!m){ctx.font=fN; return ctx.measureText(t).width} ctx.font=fN; const a=ctx.measureText(m[1]).width; ctx.font=fU; return a+ctx.measureText(m[2]).width};
   const ws=cells.map((t,i)=>Math.ceil(wOf(t))+pad*2+(i===0?2:0));
   let W=ws.reduce((a,b)=>a+b,0);
+  if(g&&g.tvp){for(let moved=true;moved;){moved=false; for(const q of g.tvp) if(Math.abs(q.y-y)<H+2&&xr+4>q.x0&&xr-tip-W-26<q.x1){xr=q.x0-8; moved=true}}}
   const h=g&&g.hov, hovered=h&&Math.abs(h.y-y)<=11&&h.x>=xr-W-tip-26&&h.x<=xr+4;
   const XW=hovered?20:0; W+=XW;
   const x1=Math.round(xr-tip), x0=x1-W;
@@ -5842,10 +5875,23 @@ function tvGroup(ctx,cells,xr,y,c,o,g){
   let cx=-9;
   if(hovered){cx=x; ctx.fillStyle=hexA(c,.55); ctx.fillRect(x,top+4,1,H-8); ctx.strokeStyle=c; ctx.lineWidth=1.2; const m=x+XW/2, k=3.2; ctx.beginPath(); ctx.moveTo(m-k,y-k); ctx.lineTo(m+k,y+k); ctx.moveTo(m+k,y-k); ctx.lineTo(m-k,y+k); ctx.stroke()}
   ctx.font=fN;
+  if(g&&g.tvp) g.tvp.push({y,x0:x0-(o.room||0),x1:x1+tip});
   return {x0,cx,x1:hovered?x+XW:x1+tip};
 }
-// TV line styles: TP / SL dash-dot, working orders dashed, the position solid
-const TVDASH={exit:[9,3,2,3],order:[6,4],pos:[]};
+// 14.12: a label whose price is off the visible range sticks to the top / bottom edge with an arrow, so TP / SL / orders are always seen
+// and can be dragged back (the drag puts the line where the mouse is)
+const tvPin=(y,pH)=>y<32?{y:32,a:'▲ '}:y>pH-12?{y:pH-12,a:'▼ '}:{y,a:''};
+// TV line styles: TP / SL short dashes, working orders dashed, the position solid
+const TVDASH={exit:[3,3],order:[6,4],pos:[]};
+// 14.12 (user: «лінія охайніша і йде до кінця границь»): one crisp 1 px line across the whole plot up to the price scale,
+// with a dark 3 px halo under it so it reads on top of the footprint cells; the dash pattern is anchored at the price scale
+function tvLine(ctx,g,yy,c,dash,a,w){
+  const y=Math.round(yy)+.5, X=g.plotW; if(y<-2||y>g.pH+2) return y;
+  ctx.save(); ctx.lineCap='butt';
+  ctx.strokeStyle='rgba(8,9,12,.55)'; ctx.lineWidth=(w||1)+2; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(X,y); ctx.stroke();
+  const per=dash.reduce((s,v)=>s+v,0); ctx.setLineDash(dash); ctx.lineDashOffset=per?-(X%per):0;
+  ctx.strokeStyle=hexA(c,a); ctx.lineWidth=w||1; ctx.beginPath(); ctx.moveTo(X,y); ctx.lineTo(0,y); ctx.stroke(); ctx.restore(); return y;
+}
 const tvOrdCol=o=>o.role==='tp'?TVC.tp:o.role==='sl'?TVC.sl:o.side>0?TVC.buy:TVC.sell;
 const tvUsd=v=>(v<0?'−':'+')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD';
 // [ТП | СЛ] buttons ending at xr; dotted border like TV's working-order buttons; returns the left edge
@@ -5866,33 +5912,31 @@ function tvBtns(ctx,g,list,xr,y,dotted){
 function drawLiveTV(ctx,g,R){
   const {yOf,pH}=g, U=LANG==='uk', xr=Math.round(R-26)+.5-34, vis=y=>y>-10&&y<pH+10;
   const reg=(kind,id,y,r)=>g.ord.push({kind,id,y,x0:r.x0,x1:r.x1,cx0:r.cx<0?-9:r.cx,cx1:r.cx<0?-9:r.cx+20});
-  const hline=(p,c,dash,a,w)=>{const y=Math.round(yOf(p))+.5; ctx.strokeStyle=hexA(c,a); ctx.setLineDash(dash); ctx.lineWidth=w||1; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(R,y); ctx.stroke(); ctx.setLineDash([]); return y};
+  const hline=(p,c,dash,a,w)=>tvLine(ctx,g,yOf(p),c,dash,a,w);
   ctx.font=`12px ${UI}`;
   for(const o of BRK.orders){
     const px=o._drag??o.px, c=tvOrdCol(o), q=o.qty-o.filled, y=hline(px,c,o.role==='entry'?TVDASH.order:TVDASH.exit,.9);
     if(o.role==='entry'){
       const dpx=px-o.px, cu=o.custom||{};   // pending exits move with a dragged entry
       for(const [k,v,cc,sg] of [['otp',cu.target,TVC.tp,1],['osl',cu.stop,TVC.sl,-1]]){
-        if(v==null) continue; const vp=v+dpx, yy=hline(vp,cc,TVDASH.exit,.9); if(!vis(yy)) continue;
-        const r=tvGroup(ctx,[String(q),tvUsd((vp-px)*o.side*usdTick()*q)],xr,yy,cc,{tip:true},g); reg(k,o.id,yy,r);
+        if(v==null) continue; const vp=v+dpx, pn=tvPin(hline(vp,cc,TVDASH.exit,.9),pH);
+        const r=tvGroup(ctx,[String(q),pn.a+tvUsd((vp-px)*o.side*usdTick()*q)],xr,pn.y,cc,{tip:!pn.a},g); reg(k,o.id,pn.y,r);
       }
-      if(!vis(y)) continue;
-      const typ=o.type==='STP'?(U?' стоп':' Stop'):o.type==='LMT'?(U?' ліміт':' Limit'):'';
-      const r=tvGroup(ctx,[String(q),(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell'))+typ],xr,y,c,{tip:true,fillQty:true},g);
+      const pe=tvPin(y,pH), typ=o.type==='STP'?(U?' стоп':' Stop'):o.type==='LMT'?(U?' ліміт':' Limit'):'';
+      const r=tvGroup(ctx,[String(q),pe.a+(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell'))+typ+(pe.a?' '+fP(px):'')],xr,pe.y,c,{tip:!pe.a,fillQty:true},g);
       const btns=[cu.target==null&&{t:U?'ТП':'TP',c:TVC.tp,kind:'otpbtn',id:o.id},cu.stop==null&&{t:U?'СЛ':'SL',c:TVC.sl,kind:'oslbtn',id:o.id}].filter(Boolean);
-      if(btns.length) tvBtns(ctx,g,btns,r.x0-6,y,true);
-      reg('order',o.id,y,r);
+      if(btns.length&&!pe.a){const bx=tvBtns(ctx,g,btns,r.x0-6,y,true); g.tvp.push({y,x0:bx,x1:r.x0})}
+      reg('order',o.id,pe.y,r);
     }else{
-      if(!vis(y)) continue;
-      const v=BRK.q?(px-BRK.avg)*Math.sign(BRK.q)*usdTick()*q:null;
-      const r=tvGroup(ctx,[String(q),v!=null?tvUsd(v):(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell'))],xr,y,c,{tip:true},g);
-      reg('order',o.id,y,r);
+      const pe=tvPin(y,pH), v=BRK.q?(px-BRK.avg)*Math.sign(BRK.q)*usdTick()*q:null;
+      const r=tvGroup(ctx,[String(q),pe.a+(v!=null?tvUsd(v):(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')))],xr,pe.y,c,{tip:!pe.a},g);
+      reg('order',o.id,pe.y,r);
     }
   }
   if(BRK.q){
     const c=BRK.q>0?TVC.buy:TVC.sell, y=hline(BRK.avg,c,TVDASH.pos,.95,1);
     // TV: [qty filled] [P&L in green / red], no arrow
-    if(vis(y)){const pl=posPnl(), r=tvGroup(ctx,[String(Math.abs(BRK.q)),tvUsd(pl)],xr+7,y,c,{fillQty:true,vc:pl>=0?TVC.tp:TVC.sell},g); reg('pos',0,y,r)}
+    {const pe=tvPin(y,pH), pl=posPnl(), r=tvGroup(ctx,[String(Math.abs(BRK.q)),pe.a+tvUsd(pl)],xr+7,pe.y,c,{fillQty:true,vc:pl>=0?TVC.tp:TVC.sell},g); reg('pos',0,pe.y,r)}
   }
 }
 function drawDraft(ctx,g,R,box,P){
@@ -5900,7 +5944,7 @@ function drawDraft(ctx,g,R,box,P){
   const {yOf,pH}=g, s=TERM.side, px=dPx(), qn=Math.max(1,ACC.qty|0), U=LANG==='uk', cE=s>0?TVC.buy:TVC.sell;
   const vis=y=>y>-10&&y<pH+10, hx=Math.round(R-26)+.5, xr=hx-34;
   const usd=t=>(t*usdTick()*qn).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD';
-  const hline=(p,c,dash,a)=>{const y=Math.round(yOf(p))+.5; ctx.strokeStyle=hexA(c,a); ctx.setLineDash(dash); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(R,y); ctx.stroke(); ctx.setLineDash([]); return y};
+  const hline=(p,c,dash,a)=>tvLine(ctx,g,yOf(p),c,dash,a);
   const yE=hline(px,cE,TVDASH.order,.85), yT=TERM.tpOn?hline(dTp(),TVC.tp,TVDASH.exit,.85):null, yS=TERM.slOn?hline(dSl(),TVC.sl,TVDASH.exit,.85):null;
   const reg=(kind,y,r)=>g.ord.push({kind,id:0,y,x0:r.x0,x1:r.x1,cx0:r.cx<0?-9:r.cx,cx1:r.cx<0?-9:r.cx+20});
   ctx.font=`12px ${UI}`;
@@ -5909,11 +5953,11 @@ function drawDraft(ctx,g,R,box,P){
   if(ys.length>1){ctx.strokeStyle=hexA(cE,.6); ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(hx,clamp(Math.min(...ys),0,pH)); ctx.lineTo(hx,clamp(Math.max(...ys),0,pH)); ctx.stroke(); ctx.setLineDash([])}
   const handle=(y,c,kind)=>{if(!vis(y)) return; ctx.fillStyle=TVC.bg; ctx.strokeStyle=c; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(hx,y,4.5,0,7); ctx.fill(); ctx.stroke();
     g.ord.unshift({kind,id:0,y,x0:hx-8,x1:hx+8,cx0:-9,cx1:-9,btn:true})};
-  if(yT!=null){handle(yT,TVC.tp,'dtp'); if(vis(yT)){const r=tvGroup(ctx,[String(qn),'+'+usd(TERM.tpOff)],xr,yT,TVC.tp,{tip:true},g); reg('dtp',yT,r)}}
-  if(yS!=null){handle(yS,TVC.sl,'dsl'); if(vis(yS)){const r=tvGroup(ctx,[String(qn),'−'+usd(TERM.slOff)],xr,yS,TVC.sl,{tip:true},g); reg('dsl',yS,r)}}
+  if(yT!=null){handle(yT,TVC.tp,'dtp'); const pn=tvPin(yT,pH), r=tvGroup(ctx,[String(qn),pn.a+(U?'ТП ':'TP ')+'+'+usd(TERM.tpOff)],xr,pn.y,TVC.tp,{tip:!pn.a},g); reg('dtp',pn.y,r)}
+  if(yS!=null){handle(yS,TVC.sl,'dsl'); const pn=tvPin(yS,pH), r=tvGroup(ctx,[String(qn),pn.a+(U?'СЛ ':'SL ')+'−'+usd(TERM.slOff)],xr,pn.y,TVC.sl,{tip:!pn.a},g); reg('dsl',pn.y,r)}
   handle(yE,cE,'draft');
-  if(!vis(yE)) return;
-  const typ=TERM.type==='MKT'?(U?'Ринок':'Market'):TERM.type==='LMT'?(U?'Ліміт':'Limit'):(U?'Стоп':'Stop');
+  const pe=tvPin(yE,pH), typ=TERM.type==='MKT'?(U?'Ринок':'Market'):TERM.type==='LMT'?(U?'Ліміт':'Limit'):(U?'Стоп':'Stop');
+  if(pe.a){const r=tvGroup(ctx,[String(qn),pe.a+typ+' '+fP(px)],xr,pe.y,cE,{fillQty:true},g); reg('draft',pe.y,r); return}
   const grp=tvGroup(ctx,[String(qn),typ],xr,yE,cE,{tip:true,fillQty:true},g); let xl=grp.x0-8;
   // [ТП | СЛ] for the exits not set yet: drag them up / down out of the line
   const btns=[!TERM.tpOn&&['dtpbtn',U?'ТП':'TP',TVC.tp],!TERM.slOn&&['dslbtn',U?'СЛ':'SL',TVC.sl]].filter(Boolean);
@@ -5929,6 +5973,7 @@ function drawDraft(ctx,g,R,box,P){
   const pw=Math.ceil(ctx.measureText(side).width)+18;
   if(xl-pw>2){ctx.fillStyle=cE; tvRect(ctx,xl-pw+.5,Math.round(yE-10)+.5,pw,20,4); ctx.fill(); ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText(side,xl-pw/2,yE+.5);
     g.ord.unshift({kind:'dsend',id:0,y:yE,x0:xl-pw,x1:xl,cx0:-9,cx1:-9,btn:true}); xl-=pw}   // 25.11: click the pill = send the order (like TV)
+  g.tvp.push({y:yE,x0:xl,x1:grp.x0});
   g.ord.push({kind:'draft',id:0,y:yE,x0:xl,x1:grp.x1,cx0:grp.cx<0?-9:grp.cx,cx1:grp.cx<0?-9:grp.cx+20});
 }
 
