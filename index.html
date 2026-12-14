@@ -6109,11 +6109,16 @@ function jrnPane(mod,fp){
   Object.assign(c,{view:'chart',dom:false,float:null,min:false,bt:'1m'}); c.ind=c.ind||{}; mod(c.ind); return makePane(c);
 }
 // draws bars a..b (inclusive) across the plot; two passes, the second with the real right edge R
-function jrnDraw(P,a,b,W,H,minW){
+// minSpan (ticks): the price scale shows at least that many ticks — a footprint fitted to a few bars gets rows so thin that the
+// cells blur into each other, unlike his chart (14.12: «футпринт взагалі по іншому виглядає»)
+function jrnDraw(P,a,b,W,H,minW,minSpan){
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d'), B=bars('1m'), last=B.length-1;
   a=clamp(a,0,last); b=clamp(b,a,last); let R=W-66-10;
-  for(let k=0;k<2;k++){
-    const bw=Math.max(minW||1,(R-8)/(b-a+1)); Object.assign(P.V,{barW:bw,scroll:b-last,lastN:0,autoY:true,fit:false,hover:null,userY:false});
+  let lo=Infinity, hi=-Infinity; for(let i=a;i<=b;i++){if(B[i].l<lo) lo=B[i].l; if(B[i].h>hi) hi=B[i].h}
+  for(let k=0;k<3;k++){
+    const bw=Math.max(minW||1,(R-8)/(b-a+1)); Object.assign(P.V,{barW:bw,scroll:b-last,lastN:0,fit:false,hover:null,userY:false,yoff:0});
+    if(minSpan&&k&&P.V.g&&isFinite(lo)){const span=Math.max((hi-lo)*1.18,minSpan); Object.assign(P.V,{autoY:false,userY:true,tickPx:P.V.g.pH/span,center:(hi+lo)/2})}
+    else P.V.autoY=true;
     ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H); drawChart(P,ctx,W,H); if(P.V.g) R=P.V.g.R;
   }
   return cv;
@@ -6131,9 +6136,9 @@ function jrnShots(r){
     P=jrnPane(I=>{I.fp={...(I.fp||{}),on:false}; I.prof={...(I.prof||{}),on:true}; I.vwap={...(I.vwap||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:false}});
     out.push({name:'Zoom',data:jpg(jrnDraw(P,Math.max(da,i0-60),Math.min(B.length-1,i1+30),W,H))});
     P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true,lod:true}; I.cvd={...(I.cvd||{}),on:true}},true);
-    {const F=P.S.ind.fp, n=Math.max(i1-i0+20,46), [a,b]=span(n,mid); P.S.ind.fp.minBar=Math.max(F.minBar||60,(W-76)/n+2); out.push({name:'CVD',data:jpg(jrnDraw(P,a,b,W,H))})}
+    {const F=P.S.ind.fp, n=Math.max(i1-i0+20,46), [a,b]=span(n,mid); P.S.ind.fp.minBar=Math.max(F.minBar||60,(W-76)/n+2); out.push({name:'CVD',data:jpg(jrnDraw(P,a,b,W,H,0,Math.round(70/TICK)))})}
     P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}},true);
-    {const F=P.S.ind.fp, n=Math.max(12,Math.min(26,i1-i0+10)), [a,b]=span(n,mid); F.minBar=Math.min(F.minBar||60,(W-76)/n-1); out.push({name:'Prints',data:jpg(jrnDraw(P,a,b,W,H,F.minBar))})}
+    {const F=P.S.ind.fp, n=Math.max(12,Math.min(26,i1-i0+10)), [a,b]=span(n,mid); F.minBar=Math.min(F.minBar||60,(W-76)/n-1); out.push({name:'Prints',data:jpg(jrnDraw(P,a,b,W,H,F.minBar,Math.round(90/TICK)))})}
   }catch(e){console.warn('journal shots',e)}
   return out;
 }
