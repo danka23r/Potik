@@ -4322,7 +4322,7 @@ const DFIELDS={
   trend:[...LNF,['extend','Extend right','bool']],ray:LNF,xline:LNF,arrow:LNF,
   hline:[...LNF,['label','Price label','bool']],hray:[...LNF,['label','Price label','bool']],vline:[...LNF,['label','Time label','bool']],
   channel:[...LNF,['fill','Fill','bool'],['fillOp','Fill opacity %','range',0,60,1],['mid','Middle line','bool'],['extend','Extend right','bool']],
-  rect:[['showBorder','Border (off = only the fill inside) · Рамка','bool'],['border','Border color','color'],['width','Border width','num',.5,6,.5],['fill','Fill color','color'],['fillOp','Fill opacity %','range',0,100,1],['behind','Behind the bars (footprint stays readable)','bool']],
+  rect:[['extR','Extend right without end · Тягнути вправо без меж','bool'],['showBorder','Border (off = only the fill inside) · Рамка','bool'],['border','Border color','color'],['width','Border width','num',.5,6,.5],['fill','Fill color','color'],['fillOp','Fill opacity %','range',0,100,1],['behind','Behind the bars (footprint stays readable)','bool']],
   ellipse:[['border','Border color','color'],['width','Border width','num',.5,6,.5],['fill','Fill color','color'],['fillOp','Fill opacity %','range',0,80,1]],
   brush:[['color','Color','color'],['width','Width','num',.5,10,.5]],
   text:[['text','Text','textarea'],['color','Text color','color'],['size','Size','num',8,40,1],['bold','Bold','bool'],['bg','Box (callout)','bool'],['bgCol','Box color','color'],['border','Border color','color']],
@@ -4491,12 +4491,15 @@ function shapeOf(d,g,P){
     case 'channel':{const o=chanOff(d), m=d.st.extend?'ray':'seg', [a,b]=d.pts; L(a,b,m); L({t:a.t,p:a.p+o},{t:b.t,p:b.p+o},m); const xs=[X(a),X(b)], ys=[Y(a),Y(b),Y({p:a.p+o}),Y({p:b.p+o})]; boxes.push([Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]); break}
     case 'fibext':{const [a,b,c]=d.pts; L(a,b,'seg'); L(b,c,'seg'); const lv=fibLevels(d.st.levels), ps=lv.map(l=>c.p+(b.p-a.p)*l); boxes.push([X(c),Math.min(...ps.map(p=>g.yOf(p))),d.st.extend?g.plotW:Math.max(X(b),X(c))+90,Math.max(...ps.map(p=>g.yOf(p)))]); break}
     case 'fib':{const lv=fibLevels(d.st.levels), ps=lv.map(l=>d.b.p+(d.a.p-d.b.p)*l); boxes.push([Math.min(X(d.a),X(d.b)),Math.min(...ps.map(p=>g.yOf(p))),d.st.extend?g.plotW:Math.max(X(d.a),X(d.b)),Math.max(...ps.map(p=>g.yOf(p)))]); break}
-    case 'rect': case 'measure': case 'ellipse': boxes.push([Math.min(X(d.a),X(d.b)),Math.min(Y(d.a),Y(d.b)),Math.max(X(d.a),X(d.b)),Math.max(Y(d.a),Y(d.b))]); break;
+    case 'rect':{const [xa,xb]=rectX(d,g,X); boxes.push([Math.min(xa,xb),Math.min(Y(d.a),Y(d.b)),Math.max(xa,xb),Math.max(Y(d.a),Y(d.b))]); break}
+    case 'measure': case 'ellipse': boxes.push([Math.min(X(d.a),X(d.b)),Math.min(Y(d.a),Y(d.b)),Math.max(X(d.a),X(d.b)),Math.max(Y(d.a),Y(d.b))]); break;
     case 'text': case 'plabel':{const bb=d._bb&&d._bb[P?P.S.uid:'']; if(bb) boxes.push(bb); break}
     case 'avwap':{const r=d._av&&P&&d._av[P.S.bt]; if(r){const B=bars(P.S.bt); let pv=null; for(let i=Math.max(r.i0,0);i<B.length;i++){if(!isFinite(r.v[i])) continue; const x=g.xAt(B[i].t0), y=g.yOf(r.v[i]); if(x<-20||x>g.plotW+20){pv=[x,y]; continue} if(pv) segs.push([pv[0],pv[1],x,y]); pv=[x,y]}} break}
   }
   return {segs,boxes};
 }
+// 15.12: a rectangle either ends where it was dragged, or (Extend right) runs on to the price scale — and keeps going as new bars come
+const rectX=(d,g,X)=>{const xa=X(d.a), xb=X(d.b); return d.st&&d.st.extR?[Math.min(xa,xb),g.plotW]:[xa,xb]};
 function drawDrawings(ctx,g,P,ph){CLRRAW++; try{return drawDrawings0(ctx,g,P,ph)}finally{CLRRAW--}}   // 18.11: drawings keep the colours you gave them
 function drawDrawings0(ctx,g,P,ph){
   const B=P?bars(P.S.bt):null, under=ph==='under';
@@ -4520,7 +4523,7 @@ function drawDrawings0(ctx,g,P,ph){
       if(st.fill){ctx.fillStyle=hexA(st.color,st.fillOp/100); ctx.beginPath(); ctx.moveTo(q1[0],q1[1]); ctx.lineTo(q1[2],q1[3]); ctx.lineTo(q2[2],q2[3]); ctx.lineTo(q2[0],q2[1]); ctx.closePath(); ctx.fill()}
       stroke(st.color,st.width,st.dash); seg(q1); seg(q2);
       if(st.mid){stroke(hexA(st.color,.6),1,'dashed'); seg(linePts(X(a),(Y(a)+Y(a2))/2,X(b),(Y(b)+Y(b2))/2,m))} break}
-    case 'rect':{const x=X(d.a),x2=X(d.b),y=Y(d.a),y2=Y(d.b);
+    case 'rect':{const [x,x2]=rectX(d,g,X),y=Y(d.a),y2=Y(d.b);
       if(st.behind===false){ctx.fillStyle=hexA(st.fill,st.fillOp/100); ctx.fillRect(Math.min(x,x2),Math.min(y,y2),Math.abs(x2-x),Math.abs(y2-y))}
       if(st.showBorder!==false){ctx.setLineDash([]); ctx.strokeStyle=st.border; ctx.lineWidth=st.width; ctx.strokeRect(Math.round(Math.min(x,x2))+.5,Math.round(Math.min(y,y2))+.5,Math.round(Math.abs(x2-x)),Math.round(Math.abs(y2-y)))} break}
     case 'ellipse':{const x=X(d.a),x2=X(d.b),y=Y(d.a),y2=Y(d.b); ctx.beginPath(); ctx.ellipse((x+x2)/2,(y+y2)/2,Math.max(1,Math.abs(x2-x)/2),Math.max(1,Math.abs(y2-y)/2),0,0,6.2832);
@@ -4660,7 +4663,7 @@ function drawDrawings0(ctx,g,P,ph){
    numbers and candles stay on top. TradingView style: flat colour, the part of the trade already run a bit stronger. */
 function drawUnder(ctx,g,d,st){
   if(st.behind===false) return;
-  if(d.type==='rect'){const x=g.xAt(d.a.t),x2=g.xAt(d.b.t),y=g.yOf(d.a.p),y2=g.yOf(d.b.p); ctx.fillStyle=hexA(st.fill,st.fillOp/100); ctx.fillRect(Math.round(Math.min(x,x2)),Math.round(Math.min(y,y2)),Math.round(Math.abs(x2-x)),Math.round(Math.abs(y2-y))); return}
+  if(d.type==='rect'){const [x,x2]=rectX(d,g,q=>g.xAt(q.t)),y=g.yOf(d.a.p),y2=g.yOf(d.b.p); ctx.fillStyle=hexA(st.fill,st.fillOp/100); ctx.fillRect(Math.round(Math.min(x,x2)),Math.round(Math.min(y,y2)),Math.round(Math.abs(x2-x)),Math.round(Math.abs(y2-y))); return}
   if((d.type==='long'||d.type==='short')&&st.look!=='full') posZones(ctx,g,d,st);
 }
 function posZones(ctx,g,d,st){
@@ -5574,7 +5577,7 @@ function openDrawingSettings(d){
     const f=el_('div','fields'); body.appendChild(f);
     let snap=false; buildFields(f,DFIELDS[d.type],d.st,()=>{if(!snap){snap=true; UNDO.push(UNDO_PREV); REDO.length=0}
       // 12.12 (user: «якщо з границями — всі наступні квадрати з границями, якщо без — без»): the border switch becomes the default for new rectangles
-      if(d.type==='rect'){DDEF.rect={...(DDEF.rect||{}),showBorder:d.st.showBorder!==false}; try{localStorage.setItem('potik.drawdefaults',JSON.stringify(DDEF))}catch(e){}}
+      if(d.type==='rect'){DDEF.rect={...(DDEF.rect||{}),showBorder:d.st.showBorder!==false,extR:!!d.st.extR}; try{localStorage.setItem('potik.drawdefaults',JSON.stringify(DDEF))}catch(e){}}
       save(); allDirty()});
     const wr=el_('label','frow'), ws_=el_('select'); [['','All windows'],...panes.map((Q,i)=>[Q.S.uid,'Window '+(i+1)])].forEach(([v,t])=>{const o=el_('option',null,t); o.value=v; ws_.appendChild(o)}); ws_.value=d.win||'';
     ws_.addEventListener('change',()=>{d.win=ws_.value||undefined; save(); allDirty()}); wr.append(el_('span','flab','Show in'),ws_); f.appendChild(wr);
