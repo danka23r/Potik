@@ -4519,7 +4519,6 @@ function drawDrawings0(ctx,g,P,ph){
     const seg=(q)=>{ctx.beginPath(); ctx.moveTo(q[0],q[1]); ctx.lineTo(q[2],q[3]); ctx.stroke()};
     switch(d.type){
     case 'vpz':{const ya=g.yOf(d.a.p), yb=g.yOf(d.b.p);
-      if(sel){ctx.setLineDash([4,4]); ctx.strokeStyle=hexA(st.color,.8); ctx.lineWidth=1; for(const y of [ya,yb]){const yy=Math.round(y)+.5; ctx.beginPath(); ctx.moveTo(0,yy); ctx.lineTo(g.plotW,yy); ctx.stroke()} ctx.setLineDash([])}
       if(st.label!==false){const txt=st.kind==='lvn'?'LVN':'HVN', cx=g.plotW/2, cy=(ya+yb)/2; ctx.font=`500 10px ${UI}`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='rgba(160,160,168,.85)'; ctx.fillText(txt,cx,cy+.5);
         const w=ctx.measureText(txt).width; (d._lb||(d._lb={}))[P?P.S.uid:'']=[cx-w/2,cy-6,cx+w/2,cy+6]} break}
     case 'hline':{const y=Math.round(g.yOf(d.p))+.5; stroke(st.color,st.width,st.dash); seg([0,y,g.plotW,y]); break}
@@ -4675,18 +4674,19 @@ function drawDrawings0(ctx,g,P,ph){
    numbers and candles stay on top. TradingView style: flat colour, the part of the trade already run a bit stronger. */
 // 15.12 (user, TradingView screenshots): an HVN / LVN zone is a plain see-through band, no border, from the left edge across the
 // profile and the whole chart to the price scale; it goes on with the chart until it is moved or deleted. The profile is not changed.
-function vpzBand(ctx,g,d,st){const ya=g.yOf(d.a.p), yb=g.yOf(d.b.p), top=Math.round(Math.min(ya,yb)), h=Math.max(1,Math.round(Math.abs(yb-ya))), W=Math.round(g.plotW), op=(+st.fillOp||16)/100;
+// 15.12: while the zone is being drawn or dragged it shows a bit denser
+const vpzActive=d=>panes.some(Q=>{const r=Q.drag; return r&&((r.z==='edit'&&r.e&&(r.e.d===d||(r.e.list||[]).some(x=>x.d===d)))||(r.z==='create'&&pending&&pending.d===d))});
+function vpzBand(ctx,g,d,st){const on=vpzActive(d), ya=g.yOf(d.a.p), yb=g.yOf(d.b.p), top=Math.round(Math.min(ya,yb)), h=Math.max(1,Math.round(Math.abs(yb-ya))), W=Math.round(g.plotW), op=(+st.fillOp||16)/100;
   // 1) the profile rows inside the zone take the zone's colour (blend «color»: same brightness, new hue), so the zone stands out
   //    on the profile itself; the black background stays black and nothing outside the zone changes
-  ctx.save(); ctx.globalCompositeOperation='color'; ctx.globalAlpha=.85; ctx.fillStyle=vpzTint(st.color); ctx.fillRect(0,top,W,h); ctx.restore();
-  // 2) a soft band on to the price scale, with faint edges
-  ctx.fillStyle=hexA(st.color,op*.4); ctx.fillRect(0,top,W,h);
-  ctx.fillStyle=hexA(st.color,.28); ctx.fillRect(0,top,W,1); ctx.fillRect(0,top+h-1,W,1)}
+  ctx.save(); ctx.globalCompositeOperation='color'; ctx.globalAlpha=on?1:.85; ctx.fillStyle=vpzTint(st.color,on?70:48); ctx.fillRect(0,top,W,h); ctx.restore();
+  // 2) a soft band on to the price scale, no edges (user 15.12)
+  ctx.fillStyle=hexA(st.color,op*(on?.8:.4)); ctx.fillRect(0,top,W,h)}
 // a stronger version of the zone colour for tinting the profile rows (same hue)
-function vpzTint(c){const m=/^#?([0-9a-f]{6})$/i.exec(c||''); if(!m) return c; const n=parseInt(m[1],16); let r=(n>>16&255)/255,gg=(n>>8&255)/255,b=(n&255)/255;
+function vpzTint(c,sat){const m=/^#?([0-9a-f]{6})$/i.exec(c||''); if(!m) return c; const n=parseInt(m[1],16); let r=(n>>16&255)/255,gg=(n>>8&255)/255,b=(n&255)/255;
   const mx=Math.max(r,gg,b), mn=Math.min(r,gg,b), l=(mx+mn)/2; let hh=0; const dd=mx-mn;
   if(dd){hh=mx===r?((gg-b)/dd)%6:mx===gg?(b-r)/dd+2:(r-gg)/dd+4; hh*=60; if(hh<0) hh+=360}
-  return `hsl(${Math.round(hh)},48%,${Math.round(l*100)}%)`}
+  return `hsl(${Math.round(hh)},${sat||48}%,${Math.round(l*100)}%)`}
 function drawUnder(ctx,g,d,st){
   if(st.behind===false) return;
   if(d.type==='rect'){const [x,x2]=rectX(d,g,q=>g.xAt(q.t)),y=g.yOf(d.a.p),y2=g.yOf(d.b.p); ctx.fillStyle=hexA(st.fill,st.fillOp/100); ctx.fillRect(Math.round(Math.min(x,x2)),Math.round(Math.min(y,y2)),Math.round(Math.abs(x2-x)),Math.round(Math.abs(y2-y))); return}
