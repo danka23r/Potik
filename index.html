@@ -2930,7 +2930,7 @@ function drawChart(P,ctx,w,h){
     const u=i+(t-T(i))/Math.max(1e-6,T(i+1)-T(i)); return R-(last+s+1-u)*bw;
   };
   const pAt=y=>ctr+(pH/2-y)/tp;
-  V.g={plotW,chartW,pH,timeTop,R,last,tAt,xAt,pAt,yOf,tp,DW,legend:[],splits:[],pnl:[],regs:[],bigs:[],xOf,bw,PW,fpOn:fp||fpLod,lg:null,AX,bg:pr.bg,ev:btEvent(S.bt)||btSpec(S.bt).k==='s',B,barAt:x=>clamp(Math.round(last+s-(R-x)/bw+.5),0,last)};
+  V.g={plotW,chartW,pH,timeTop,R,last,tAt,xAt,pAt,yOf,tp,DW,legend:[],splits:[],pnl:[],regs:[],bigs:[],vps:[],xOf,bw,PW,fpOn:fp||fpLod,lg:null,AX,bg:pr.bg,ev:btEvent(S.bt)||btSpec(S.bt).k==='s',B,barAt:x=>clamp(Math.round(last+s-(R-x)/bw+.5),0,last)};
   {let y=stTop0; for(const x of stPan){V.g.splits.push({obj:x.Q,top:y}); y+=x.H} if(powH) V.g.splits.push({obj:I.dpow,top:powTop}); if(sotH) V.g.splits.push({obj:I.sot,top:sotTop}); if(cvdH) V.g.splits.push({obj:I.cvd,top:cvdTop})
     y=stTop0; for(const x of stPan){V.g.regs.push({id:'st:'+x.Q.uid,a:y,b:y+x.H}); y+=x.H} if(powH) V.g.regs.push({id:'dpow',a:powTop,b:powTop+powH}); if(sotH) V.g.regs.push({id:'sot',a:sotTop,b:sotTop+sotH}); if(cvdH) V.g.regs.push({id:'cvd',a:cvdTop,b:cvdTop+cvdH}); if(stH) V.g.regs.push({id:'stats',a:statTop,b:statTop+stH})}
 
@@ -2996,6 +2996,7 @@ function drawChart(P,ctx,w,h){
       const rows=[]; let mx=1;
       for(let k=Math.floor(day.lo/rp)*rp;k<=day.hi;k+=rp){let b=0,av=0; for(let p=k;p<k+rp;p++){const x=day.prof.get(p); if(x){b+=x[0]; av+=x[1]}} rows.push([k,b,av]); if(b+av>mx)mx=b+av}
       if(!rows.length) continue;
+      V.g.vps.push({day:dayOf(B[a].t0),x:x0,W,dir:1,rows:rows.map(([k,b,av])=>[k,k+rp-1,(b+av)/mx*W])});   // 16.12: where the mouse takes the HVN / LVN zones of this day
       /* look (29.10): rows fade from the day's start toward their tips, a hairline gap between rows and rounded tips;
          the value area brighter, outside it quieter, the POC soft white; thin lines on the value area's edges (VAH / VAL) */
       const va=valueArea(rows.map(r=>r[1]+r[2]),Qp.vaPct), rpx=rp*tp, gp=rpx>=3?1:0, lh=Math.max(1,rpx-gp), rad=Math.min(2,lh/2);
@@ -3034,6 +3035,7 @@ function drawChart(P,ctx,w,h){
         for(let i=0;i<rows.length;i++){let v=0,c=0; for(let d=-3;d<=3;d++){const r=tv[i+d]; if(r!=null){v+=r;c++}} ctx.lineTo(X(xR-Math.min(PW*1.5,v/c/mx*PW*1.55)),yOf(rows[i][0]+rp/2))}
         ctx.lineTo(X(xR),yOf(rows[rows.length-1][0]+rp)); ctx.closePath(); ctx.fill();
       }
+      V.g.vps.push({day:null,x:X(xR),W:PW,dir:LFT?1:-1,rows:rows.map(([k,b,a])=>[k,k+rp-1,Q.mode==='delta'?Math.abs(a-b)/md*PW:Q.mode==='ladder'?PW/2+b/ms*PW/2:(a+b)/mx*PW])});   // 16.12: the same for the side profile
       const lh=Math.max(1,rp*tp*.5), BID=C.mag, lab=Q.labels&&rp*tp>=9;
       if(lab){ctx.font=`500 ${Math.min(10,rp*tp*.75)}px ${MONO}`; ctx.textBaseline='middle'}
       rows.forEach(([k,b,a],i)=>{
@@ -3355,9 +3357,9 @@ function drawChart(P,ctx,w,h){
     if((d.type==='hline'||d.type==='hray')&&st.label!==false){const pp=d.type==='hline'?d.p:d.a.p; tag(ctx,plotW,AX,yOf(pp),0,pH,isSel(d)?'#e9e3ef':hexA(st.color||'#b9a6e6',.35),isSel(d)?'#000':'#fff',fP(pp))}
     else if(d.type==='plabel') tag(ctx,plotW,AX,yOf(d.a.p),0,pH,hexA(st.color,.4),'#fff',fP(d.a.p));
     else if((d.type==='long'||d.type==='short')&&d.id===selId){
-      tag(ctx,plotW,AX,yOf(d.target),0,pH,st.tgt,'#fff',fP(d.target));
-      tag(ctx,plotW,AX,yOf(d.stop),0,pH,st.stp,'#fff',fP(d.stop));
-      tag(ctx,plotW,AX,yOf(d.entry),0,pH,'#5d5666','#fff',fP(d.entry));
+      tag(ctx,plotW,AX,yOf(d.target),0,pH,st.tgt,inkOn(st.tgt),fP(d.target));
+      tag(ctx,plotW,AX,yOf(d.stop),0,pH,st.stp,inkOn(st.stp),fP(d.stop));
+      tag(ctx,plotW,AX,yOf(d.entry),0,pH,'#dfe3ec','#0e0f11',fP(d.entry));
     }
   }
   if(showX&&hv.y<pH) tag(ctx,plotW,AX,hv.y,0,pH,'#3a2c47','#fff',fP(Math.round(pAt(hv.y))));
@@ -4313,8 +4315,8 @@ const DSTY={
   fib:{color:'#c4b2ee',levels:FIB_DEF,width:1,labels:true,fill:true,fillOp:6,extend:false,lock:false},
   fibext:{color:'#7ee0d4',levels:'0,0.618,1,1.272,1.618,2,2.618',width:1,labels:true,extend:false,lock:false},
   measure:{up:'#7ee0d4',dn:'#ff8a9a',op:14,lock:false},
-  long:{look:'clean',tgt:'#5670a8',stp:'#3c3a40',op:80,behind:true,qty:1,risk:0,ppt:PPT,labels:true,prices:true,progress:true,mae:true,lock:false},
-  short:{look:'clean',tgt:'#9a4462',stp:'#3c3a40',op:80,behind:true,qty:1,risk:0,ppt:PPT,labels:true,prices:true,progress:true,mae:true,lock:false},
+  long:{look:'clean',tgt:'#4a74f5',stp:'#7d8494',op:80,behind:true,qty:1,risk:0,ppt:PPT,labels:true,prices:true,progress:true,mae:true,lock:false},
+  short:{look:'clean',tgt:'#dc4684',stp:'#7d8494',op:80,behind:true,qty:1,risk:0,ppt:PPT,labels:true,prices:true,progress:true,mae:true,lock:false},
   vprof:{mode:'fixed',vmode:'split',vaPct:70,vaLines:true,ext:false,color:CLR.prof||'#8a8a8a',poc:'#ffffff',vaOp:75,outOp:30,widthPct:70,bg:true,lock:true},
   avwap:{color:'#ffd166',width:1,dash:'solid',band:false,mult:1,label:true,lock:false},
   elliott:{color:'#8fd3ff',wave:'impulse',degree:'minor',width:1,lock:false},
@@ -4370,6 +4372,16 @@ try{const k=LS+'.pos3'; if(!localStorage.getItem(k)){localStorage.setItem(k,'1')
   for(const d of DR){if((d.type==='long'||d.type==='short')){const z=DSTY[d.type]; if(OLD[d.st.tgt]){d.st.tgt=z.tgt; ch=1} if(OLD[d.st.stp]){d.st.stp=z.stp; ch=1}}
     else if(d.type==='rect'){if(d.st.fill==='#3a4c84'){Object.assign(d.st,{fill:'#566fb8',border:'#4a5f9e'}); ch=1} else if(d.st.fill==='#6c2b30'){Object.assign(d.st,{fill:'#9a434b',border:'#80373f'}); ch=1}}}
   if(ch) localStorage.setItem(LS,JSON.stringify(DR,(k,v)=>k[0]==='_'?undefined:v))}}catch(e){}
+// 16.12: new Long / Short colours: repaint only the fields that still hold the previous standard ones (also in the bin and the saved defaults); the user's own colours stay
+try{const k=LS+'.pos4'; if(!localStorage.getItem(k)){localStorage.setItem(k,'1'); let ch=0, dd=0;
+  const OLD={long:{tgt:'#5670a8',stp:'#3c3a40'},short:{tgt:'#9a4462',stp:'#3c3a40'}};
+  const was=(t,f,st)=>String(st[f]).toLowerCase()===OLD[t][f];
+  const fix=d=>{let n=0; if(d&&d.st&&(d.type==='long'||d.type==='short')) for(const f of ['tgt','stp']) if(was(d.type,f,d.st)){d.st[f]=DSTY[d.type][f]; n=1} return n};
+  for(const d of DR) if(fix(d)) ch=1;
+  if(ch) localStorage.setItem(LS,JSON.stringify(DR,(k,v)=>k[0]==='_'?undefined:v));
+  try{const tk='potik.trash'+PKEY, bin=JSON.parse(localStorage.getItem(tk)||'[]'); let n=0; for(const x of bin) if(x&&fix(x.d)) n=1; if(n) localStorage.setItem(tk,JSON.stringify(bin))}catch(e){}
+  for(const t of ['long','short']) if(DDEF[t]) for(const f of ['tgt','stp']) if(was(t,f,DDEF[t])){delete DDEF[t][f]; dd=1}
+  if(dd) localStorage.setItem('potik.drawdefaults',JSON.stringify(DDEF))}}catch(e){}
 // 18.11 (user: «натягуючийся ВП досі фіолетовий»): range profiles grey like the chart's volume profile
 try{const k=LS+'.vp20'; if(!localStorage.getItem(k)){localStorage.setItem(k,'1'); let ch=0;   // 20.11: range profiles two-tone (sells / buys) by default
   for(const d of DR) if(d.type==='vprof'&&d.st&&d.st.vmode==='volume'){d.st.vmode='split'; ch=1}
@@ -4426,6 +4438,8 @@ function infoBox(ctx,cx,y,lines,dir){
   ctx.fillStyle='rgba(20,15,26,.94)'; ctx.strokeStyle='rgba(255,255,255,.22)'; ctx.lineWidth=1; ctx.beginPath(); ctx.roundRect?ctx.roundRect(cx-w/2,top,w,h,5):ctx.rect(cx-w/2,top,w,h); ctx.fill(); ctx.stroke();
   ctx.textAlign='center'; ctx.textBaseline='middle'; lines.forEach(([t,c],k)=>{ctx.font=`${k?500:700} ${k?10:10.5}px ${MONO}`; ctx.fillStyle=c; ctx.fillText(t,cx,top+11+k*14)});
 }
+// 16.12: white or near-black text, whichever reads on that fill (Long / Short labels and price tags take the colours you pick)
+const inkOn=c=>{const n=parseInt((c||'#000000').slice(1),16); return .299*(n>>16&255)+.587*(n>>8&255)+.114*(n&255)>150?'#0e0f11':'#fff'};
 function pill(ctx,x,y,txt,bg,fg){
   ctx.font=`600 10.5px ${MONO}`; const w=ctx.measureText(txt).width+12;
   ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect?ctx.roundRect(x-w/2,y-9,w,18,4):ctx.rect(x-w/2,y-9,w,18); ctx.fill();
@@ -4469,7 +4483,7 @@ function handlesOf(d,g){
   if(d.type==='avwap'){const v=d._hy; return [['a',X(d.a),v!=null?v:Y(d.a)]]}
   if(ONE.has(d.type)) return [['a',X(d.a),Y(d.a)]];
   if(d.type==='rect'||d.type==='ellipse'){const xa=X(d.a),xb=X(d.b),ya=Y(d.a),yb=Y(d.b), xm=(xa+xb)/2, ym=(ya+yb)/2; return [['a',xa,ya],['b',xb,yb],['ab',xa,yb],['ba',xb,ya],['xa',xa,ym],['xb',xb,ym],['ya',xm,ya],['yb',xm,yb]]}   // corners + sides (TradingView)
-  if(d.type==='vpz'){const r=vpzX(d,g), xm=r?(Math.max(r[0],0)+Math.min(r[1],g.plotW))/2:g.plotW/2; return [['ya',xm,Y(d.a)],['yb',xm,Y(d.b)]]}   // top / bottom edge only
+  if(d.type==='vpz'){const b=vpzArea(d,g); if(!b) return []; const w=b[2]-b[0]; return [['ya',b[0]+w*.25,Y(d.a)],['yb',b[0]+w*.75,Y(d.b)]]}   // top / bottom edge only; 16.12: on the profile, side by side, so a thin zone can still be moved between them
   if(d.type==='measure'){const xa=X(d.a),xb=X(d.b),ya=Y(d.a),yb=Y(d.b); return [['a',xa,ya],['b',xb,yb],['ab',xa,yb],['ba',xb,ya]]}
   if(d.type==='vprof'){const b=vpBox(d,g); if(!b){const y=Y(d.a); return d.st.mode==='live'?[['a',X(d.a),y]]:[['a',X(d.a),y],['b',X(d.b),y]]}
     const xa=X(d.a), right=xa<=b[0]+1?b[2]:b[0];   // 12.12 (user): a ball on every corner
@@ -4513,14 +4527,13 @@ function drawDrawings0(ctx,g,P,ph){
   for(const d of DR){
     if(!visibleIn(d,P)) continue;
     const sel=isSel(d), st=d.st, X=q=>g.xAt(q.t), Y=q=>g.yOf(q.p);
-    if(ph==='zones'){if(d.type==='vpz') vpzBand(ctx,g,d,st); continue}   // 15.12: over the volume profile, under the bars
+    if(ph==='zones'){if(d.type==='vpz') vpzBand(ctx,g,d,st,P); continue}   // 15.12: over the volume profile, under the bars
     if(under){drawUnder(ctx,g,d,st); continue}
     const stroke=(col,w,dash)=>{ctx.strokeStyle=col; ctx.lineWidth=w||1; ctx.setLineDash(DASH[dash]||[])};   // 17.11: no thicker line when selected (TradingView)
     const seg=(q)=>{ctx.beginPath(); ctx.moveTo(q[0],q[1]); ctx.lineTo(q[2],q[3]); ctx.stroke()};
     switch(d.type){
     case 'vpz':{const ya=g.yOf(d.a.p), yb=g.yOf(d.b.p), r=vpzX(d,g); if(!r) break; const v0=Math.max(r[0],0), v1=Math.min(r[1],g.plotW); if(v1-v0<20) break;
-      if(st.label!==false){const txt=st.kind==='lvn'?'LVN':'HVN', cx=(v0+v1)/2, cy=(ya+yb)/2; ctx.font=`500 10px ${UI}`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='rgba(160,160,168,.85)'; ctx.fillText(txt,cx,cy+.5);
-        const w=ctx.measureText(txt).width; (d._lb||(d._lb={}))[P?P.S.uid:'']=[cx-w/2,cy-6,cx+w/2,cy+6]} break}
+      if(st.label!==false){const txt=st.kind==='lvn'?'LVN':'HVN', cx=(v0+v1)/2, cy=(ya+yb)/2; ctx.font=`500 10px ${UI}`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='rgba(160,160,168,.85)'; ctx.fillText(txt,cx,cy+.5)} break}
     case 'hline':{const y=Math.round(g.yOf(d.p))+.5; stroke(st.color,st.width,st.dash); seg([0,y,g.plotW,y]); break}
     case 'hray':{const y=Math.round(Y(d.a))+.5; stroke(st.color,st.width,st.dash); seg([X(d.a),y,g.plotW,y]); break}
     case 'vline':{const x=Math.round(X(d.a))+.5; stroke(st.color,st.width,st.dash); seg([x,0,x,g.pH]);
@@ -4613,20 +4626,22 @@ function drawDrawings0(ctx,g,P,ph){
         // TradingView look (17.11): flat zones (drawn behind the bars unless 'behind' is off), a thin grey entry line,
         // a dashed line along the trade from the fill to now / the exit; the three labels only while the position is selected
         if(st.behind===false) posZones(ctx,g,d,st);
-        ctx.fillStyle='#787b86'; ctx.fillRect(Math.round(L0),Math.round(ye),Math.round(W),1);
+        ctx.fillStyle='rgba(223,227,236,.9)'; ctx.fillRect(Math.round(L0),Math.round(ye),Math.round(W),1);
         const ps=posStatus(d), xIn=ps.tIn!=null?clamp(g.xAt(ps.tIn),L0,R0):null;
         // 15.12 (user: «наклав угоду, а вона і далі тягнеться за ціною — вимкни»): no dashed line following the price any more;
         // only a finished trade (target / stop hit) gets its line from the fill to the exit
         if(xIn!=null&&ps.tOut!=null&&(ps.s==='target'||ps.s==='stop')){const pxE=ps.s==='target'?d.target:d.stop, xE=clamp(g.xAt(ps.tOut),L0,R0);
-          ctx.strokeStyle='rgba(209,212,220,.75)'; ctx.lineWidth=1; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(xIn,ye); ctx.lineTo(xE,g.yOf(pxE)); ctx.stroke(); ctx.setLineDash([])}
+          const yE=g.yOf(pxE); ctx.strokeStyle='rgba(223,227,236,.6)'; ctx.lineWidth=1; ctx.setLineDash([3,4]); ctx.beginPath(); ctx.moveTo(xIn,ye); ctx.lineTo(xE,yE); ctx.stroke(); ctx.setLineDash([]);
+          // 16.12: a small dot where it was filled and where it ended
+          for(const [x,y,c] of [[xIn,ye,'#dfe3ec'],[xE,yE,ps.s==='target'?st.tgt:st.stp]]){ctx.beginPath(); ctx.arc(x,y+.5,3.5,0,6.2832); ctx.fillStyle=c; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#0e0f11'; ctx.stroke()}}
         if(sel&&st.labels!==false){
           const qty=posQty(d), usd=st.ppt*qty, money=v=>(v<0?'−':'')+fK(Math.round(Math.abs(v)*100)/100), cx=L0+W/2, up=yt<ye;
           const pnlT=ps.s==='target'?tpT:ps.s==='stop'?-slT:ps.s==='open'?(D.last-d.entry)*(L_?1:-1):0;
           ctx.font=`500 11px ${UI}`;
-          pill(ctx,cx,yt+(up?-12:12),`Target: ${fP(d.target)} (${(tpP/(d.entry*TICK)*100).toFixed(3)}%) ${tpT}, Amount: ${money(tpP*usd)}`,'#089981','#fff');
-          pill(ctx,cx,ys+(up?12:-12),`Stop: ${fP(d.stop)} (${(slP/(d.entry*TICK)*100).toFixed(3)}%) ${slT}, Amount: ${money(slP*usd)}`,'#f23645','#fff');
+          pill(ctx,cx,yt+(up?-12:12),`Target: ${fP(d.target)} (${(tpP/(d.entry*TICK)*100).toFixed(3)}%) ${tpT}, Amount: ${money(tpP*usd)}`,st.tgt,inkOn(st.tgt));
+          pill(ctx,cx,ys+(up?12:-12),`Stop: ${fP(d.stop)} (${(slP/(d.entry*TICK)*100).toFixed(3)}%) ${slT}, Amount: ${money(slP*usd)}`,st.stp,inkOn(st.stp));
           const st2=ps.s==='wait'?'Waiting':ps.s==='expired'?'Not filled':`${ps.s==='open'?'Open':'Closed'} P&L: ${money(pnlT*TICK*usd)}`;
-          pill(ctx,cx,ye+(up?12:-12),`${st2}, Qty: ${qty}  Risk/Reward Ratio: ${rr.toFixed(2)}`,pnlT<0?'#f23645':pnlT>0?'#089981':'#2a2e39','#fff');
+          pill(ctx,cx,ye+(up?12:-12),`${st2}, Qty: ${qty}  Risk/Reward Ratio: ${rr.toFixed(2)}`,'#22252d',pnlT<0?'#ff7d86':pnlT>0?'#4fd1b5':'#e3e5e8');
         }
         break;
       }
@@ -4677,18 +4692,43 @@ function drawDrawings0(ctx,g,P,ph){
 // 15.12: while the zone is being drawn or dragged it shows a bit denser
 const vpzActive=d=>panes.some(Q=>{const r=Q.drag; return r&&((r.z==='edit'&&r.e&&(r.e.d===d||(r.e.list||[]).some(x=>x.d===d)))||(r.z==='create'&&pending&&pending.d===d))});
 /* 15.12 (user: «не роби так, щоб ця зона і на наступний день йшла»): a zone belongs to the session it was drawn in — from that
-   session's first bar to the next session's first bar (or on to the price scale while it is today's session). [x0, x1] or null. */
+   session's first bar to the next session's first bar (or on to the price scale while it is today's session). [x0, x1, day] or null. */
 function vpzX(d,g){const B=g.B, t=d.a.t; if(!B||!B.length||t<B[0].t0) return null;
   let lo=0,hi=g.last; while(lo<hi){const m=(lo+hi+1)>>1; if(B[m].t0<=t) lo=m; else hi=m-1}
   const k=dayOf(B[lo].t0); let a=lo,b=lo; while(a>0&&dayOf(B[a-1].t0)===k) a--; while(b<g.last&&dayOf(B[b+1].t0)===k) b++;
-  return [g.xOf(a)-g.bw/2, b>=g.last?g.plotW:g.xOf(b+1)-g.bw/2]}
-function vpzBand(ctx,g,d,st){const r=vpzX(d,g); if(!r) return; const X0=Math.round(Math.max(r[0],0)), X1=Math.round(Math.min(r[1],g.plotW)); if(X1<=X0) return;
+  return [g.xOf(a)-g.bw/2, b>=g.last?g.plotW:g.xOf(b+1)-g.bw/2,k]}
+/* 16.12 (user: «щоб ті зони взагалі не можна було рухати, тільки якщо наводитись на сам VP»): the only place where the mouse takes a
+   zone — the rows of its own session's profile (or of the side profile) inside the zone, as wide as the longest of them, at least
+   40 px. [x0, top, x1, bottom], or null when that profile is not drawn. g.vps is filled by drawChart on every frame. */
+function vpzArea(d,g){const r=vpzX(d,g), v=r&&(g.vps||[]).find(q=>q.day==null||q.day===r[2]); if(!v) return null;
+  const x0=Math.max(r[0],0), x1=Math.min(r[1],g.plotW), lo=Math.min(d.a.p,d.b.p), hi=Math.max(d.a.p,d.b.p); let w=0, a, b;
+  for(const q of v.rows) if(q[0]-.5<=hi&&q[1]+.5>=lo&&q[2]>w) w=q[2];
+  if(v.dir>0){a=Math.max(v.x,x0); if(a>=v.x+v.W) return null; b=Math.min(x1,Math.max(a+40,v.x+w))}
+  else{b=Math.min(v.x,x1); if(b<=v.x-v.W) return null; a=Math.max(x0,Math.min(b-40,v.x-w))}
+  return b>a?[a,g.yOf(hi),b,g.yOf(lo)]:null}
+// 16.12: the box of a Long / Short position that posZones paints under the bars, same rounding: [x, top, w, h]; null when it is not there
+function posUnder(d,g,P){const st=d.st; if((d.type!=='long'&&d.type!=='short')||st.behind===false||st.look==='full'||!visibleIn(d,P)) return null;
+  const x0=g.xAt(d.t0), x1=g.xAt(d.t1), ye=g.yOf(d.entry); let t=Infinity, b=-Infinity;
+  for(const y of [g.yOf(d.target),g.yOf(d.stop)]){const q=Math.round(Math.min(ye,y)); t=Math.min(t,q); b=Math.max(b,q+Math.round(Math.abs(y-ye)))}
+  return [Math.round(Math.min(x0,x1)),t,Math.round(Math.max(2,Math.abs(x1-x0))),b-t]}
+function vpzBand(ctx,g,d,st,P){const r=vpzX(d,g); if(!r) return; const X0=Math.round(Math.max(r[0],0)), X1=Math.round(Math.min(r[1],g.plotW)); if(X1<=X0) return;
   const on=vpzActive(d), ya=g.yOf(d.a.p), yb=g.yOf(d.b.p), top=Math.round(Math.min(ya,yb)), h=Math.max(1,Math.round(Math.abs(yb-ya))), W=X1-X0, op=(+st.fillOp||16)/100;
+  // 16.12 (user: «зона перекриває мою накладну угоду, перекрашує її», then «позиції перекривають ці зони, хочеться, щоб комбінували в кольорі»):
+  // a Long / Short position is never recoloured (no «color» blend over it: one clip per position), the zone only shows through it as a soft tint
+  const boxes=[]; ctx.save();
+  for(const q of DR){const b=posUnder(q,g,P); if(!b) continue; const x=Math.max(b[0],X0), y=Math.max(b[1],top), x2=Math.min(b[0]+b[2],X1), y2=Math.min(b[1]+b[3],top+h); if(x2<=x||y2<=y) continue; boxes.push([x,y,x2-x,y2-y]);
+    ctx.beginPath(); ctx.rect(X0,top,W,h); ctx.rect(x,y,x2-x,y2-y); ctx.clip('evenodd')}
   // 1) the profile rows inside the zone take the zone's colour (blend «color»: same brightness, new hue), so the zone stands out
   //    on the profile itself; the black background stays black and nothing outside the zone changes
   ctx.save(); ctx.globalCompositeOperation='color'; ctx.globalAlpha=on?1:.85; ctx.fillStyle=vpzTint(st.color,on?70:48); ctx.fillRect(X0,top,W,h); ctx.restore();
   // 2) a soft band on to the price scale, no edges (user 15.12)
-  ctx.fillStyle=hexA(st.color,op*(on?.8:.4)); ctx.fillRect(X0,top,W,h)}
+  ctx.fillStyle=hexA(st.color,op*(on?.8:.4)); ctx.fillRect(X0,top,W,h); ctx.restore();
+  // 3) inside a position: «color-dodge» with a dark shade of the zone colour lights up what is there and leans it to the zone's hue, so rose
+  //    stays rose and blue stays blue (a plain see-through tint turned them grey); a thin line where the zone begins and ends; overlapping positions get it once
+  boxes.forEach((b,k)=>{ctx.save(); for(const c of boxes.slice(0,k)){ctx.beginPath(); ctx.rect(X0,top,W,h); ctx.rect(...c); ctx.clip('evenodd')}
+    ctx.globalCompositeOperation='color-dodge'; ctx.fillStyle=vpzTint(st.color,70).replace(/\d+%\)$/,Math.round(Math.min(40,op*(on?110:70)))+'%)'); ctx.fillRect(...b);
+    ctx.globalCompositeOperation='source-over'; ctx.fillStyle=vpzTint(st.color,90); ctx.globalAlpha=Math.min(.8,.2+op*1.6);
+    if(b[1]===top) ctx.fillRect(b[0],top,b[2],1); if(h>2&&b[1]+b[3]===top+h) ctx.fillRect(b[0],top+h-1,b[2],1); ctx.restore()})}
 // a stronger version of the zone colour for tinting the profile rows (same hue)
 function vpzTint(c,sat){const m=/^#?([0-9a-f]{6})$/i.exec(c||''); if(!m) return c; const n=parseInt(m[1],16); let r=(n>>16&255)/255,gg=(n>>8&255)/255,b=(n&255)/255;
   const mx=Math.max(r,gg,b), mn=Math.min(r,gg,b), l=(mx+mn)/2; let hh=0; const dd=mx-mn;
@@ -4702,15 +4742,16 @@ function drawUnder(ctx,g,d,st){
 function posZones(ctx,g,d,st){
   const L_=d.type==='long', x0=g.xAt(d.t0), x1=g.xAt(d.t1), L0=Math.round(Math.min(x0,x1)), W=Math.round(Math.max(2,Math.abs(x1-x0))), op=Math.min(1,st.op/100);
   const ye=g.yOf(d.entry), yt=g.yOf(d.target), ys=g.yOf(d.stop);
+  // 16.12 (user: «дуже мутно виглядають», «зроби трішки яскравішою», «прибери ще границі»): a light clear tint, no border lines at all
   const box=(ya,yb,col,a)=>{const top=Math.round(Math.min(ya,yb)), h=Math.round(Math.abs(yb-ya)); if(h<1) return; ctx.fillStyle=hexA(col,a); ctx.fillRect(L0,top,W,h)};
-  box(ye,yt,st.tgt,op*.62); box(ye,ys,st.stp,op*.62);
+  box(ye,yt,st.tgt,op*.48); box(ye,ys,st.stp,op*.36);
   if(st.look==='full') return;
   // 15.12 (user: «наклав угоду, а вона і далі тягнеться за ціною — вимкни»): no band following the live price; only a finished trade
   // (target or stop hit) shows its run, from the entry to the exit, and it never changes after that
   const ps=posStatus(d); if(ps.tIn==null||ps.tOut==null||(ps.s!=='target'&&ps.s!=='stop')) return;
   const xIn=clamp(g.xAt(ps.tIn),L0,L0+W), xE=clamp(g.xAt(ps.tOut),L0,L0+W);
   const pxNow=ps.s==='target'?d.target:d.stop, yN=g.yOf(pxNow), good=(pxNow-d.entry)*(L_?1:-1)>=0;
-  if(xE>xIn){ctx.fillStyle=hexA(good?st.tgt:st.stp,op*.45); ctx.fillRect(Math.round(xIn),Math.round(Math.min(ye,yN)),Math.round(xE-xIn),Math.round(Math.abs(yN-ye)))}
+  if(xE>xIn){ctx.fillStyle=hexA(good?st.tgt:st.stp,op*.2); ctx.fillRect(Math.round(xIn),Math.round(Math.min(ye,yN)),Math.round(xE-xIn),Math.round(Math.abs(yN-ye)))}
 }
 function lockIcon(ctx,x,y){ctx.fillStyle='#000'; ctx.fillRect(x-7,y-7,14,14); ctx.strokeStyle='#efe9f5'; ctx.lineWidth=1.3; ctx.strokeRect(x-4.5,y-1,9,6.5); ctx.beginPath(); ctx.arc(x,y-1,3,Math.PI,0); ctx.stroke()}
 // 12.12: the box of a range volume profile on a chart, as drawn: [x0, top, x1, bottom] (null before it has data)
@@ -4724,7 +4765,7 @@ function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy; let t
 const nearEdge=(p,b,E)=>p.x>=b[0]-E&&p.x<=b[2]+E&&p.y>=b[1]-E&&p.y<=b[3]+E&&(Math.abs(p.x-b[0])<=E||Math.abs(p.x-b[2])<=E||Math.abs(p.y-b[1])<=E||Math.abs(p.y-b[3])<=E);
 function hitTest(P,p){
   const g=P.V.g; if(!g||P.S.view==='tpo'||G.hideDraw) return null;
-  for(const sel of selected()) if(visibleIn(sel,P)) for(const [h,x,y] of handlesOf(sel,g)) if(Math.hypot(p.x-x,p.y-y)<=8) return {d:sel,h};
+  for(const sel of selected()) if(visibleIn(sel,P)) for(const [h,x,y] of handlesOf(sel,g)) if(Math.hypot(p.x-x,p.y-y)<=(sel.type==='vpz'?6:8)) return {d:sel,h};
   for(let i=DR.length-1;i>=0;i--){
     const d=DR[i]; if(!visibleIn(d,P)) continue;
     // 12.12 (user: «щоб він не рухався, коли я всередину натискаю»): a range profile moves only by its border
@@ -4733,10 +4774,8 @@ function hitTest(P,p){
     if(d.type==='long'||d.type==='short'){const x=g.xAt(d.t0),x2=g.xAt(d.t1),ys=[g.yOf(d.target),g.yOf(d.stop)];
       if(nearEdge(p,[Math.min(x,x2),Math.min(...ys),Math.max(x,x2),Math.max(...ys)],5)||(p.x>=Math.min(x,x2)-5&&p.x<=Math.max(x,x2)+5&&Math.abs(p.y-g.yOf(d.entry))<=5)) return {d,h:'body'}; continue}
     if(d.type==='rect'){const b=shapeOf(d,g,P).boxes[0]; if(b&&nearEdge(p,b,6)) return {d,h:'body'}; continue}
-    // 15.12: an HVN / LVN zone is picked by its top or bottom edge or its label; inside it the chart keeps the mouse
-    if(d.type==='vpz'){const ya=g.yOf(d.a.p), yb=g.yOf(d.b.p), lb=d._lb&&d._lb[P?P.S.uid:''];
-      const r=vpzX(d,g); if(r&&p.x>=Math.max(r[0],0)&&p.x<=Math.min(r[1],g.plotW)&&(Math.abs(p.y-ya)<=5||Math.abs(p.y-yb)<=5)) return {d,h:'body'};
-      if(lb&&p.x>=lb[0]-3&&p.x<=lb[2]+3&&p.y>=lb[1]-3&&p.y<=lb[3]+3) return {d,h:'body'}; continue}
+    // 16.12: an HVN / LVN zone is picked only on the volume profile (vpzArea); everywhere else the chart keeps the mouse
+    if(d.type==='vpz'){const b=vpzArea(d,g); if(b&&p.x>=b[0]&&p.x<=b[2]&&p.y>=b[1]-5&&p.y<=b[3]+5) return {d,h:'body'}; continue}
     const sh=shapeOf(d,g,P);
     if(sh.segs.some(q=>segDist(p.x,p.y,q[0],q[1],q[2],q[3])<=6)) return {d,h:'body'};
     if(sh.boxes.some(b=>p.x>=b[0]-4&&p.x<=b[2]+4&&p.y>=b[1]-4&&p.y<=b[3]+4)) return {d,h:'body'};
@@ -4760,7 +4799,7 @@ function applyEdit(P,e,p){
   const list=e.list||[{d:e.d,o:e.o}], pt=ptAt(P,p,e.h!=='body'&&e.h!=='move');
   for(const {d,o} of list){
     if(d.st&&d.st.lock) continue;
-    const dt=pt.t-e.p0.t, dp=d.type==='vprof'?0:pt.p-e.p0.p;
+    const dt=d.type==='vpz'?0:pt.t-e.p0.t, dp=d.type==='vprof'?0:pt.p-e.p0.p;   // 16.12: a zone (vpz) moves only up and down, sideways it would jump to another day
     if(d.type==='vprof') d._vpE=1;
     if(e.h==='body'||e.h==='move'){Object.assign(d,JSON.parse(JSON.stringify(o))); shiftDrawing(d,dt,d.type==='vline'?0:dp); continue}
     if(e.h[0]==='p'&&d.pts){d.pts[+e.h.slice(1)]=pt; continue}
@@ -5021,7 +5060,7 @@ const DPAL=['#ffffff','#d1d4dc','#b2b5be','#9598a1','#787b86','#5d606b','#434651
   '#fccbcd','#ffe0b2','#fff9c4','#c8e6c9','#ace5dc','#b2ebf2','#bbd9fb','#d1c4e9','#e1bee7','#f8bbd0',
   '#f7525f','#ffa726','#ffee58','#66bb6a','#22ab94','#26c6da','#5b9cf6','#7e57c2','#ab47bc','#ec407a',
   '#b22833','#e65100','#f57f17','#1b5e20','#056656','#006064','#0c3299','#311b92','#4a148c','#880e4f',
-  '#c4b2ee','#d9c8ff','#e23cf0','#f7dcf3','#566fb8','#9a434b','#5670a8','#9a4462','#3c3a40','#8fd3ff'];
+  '#c4b2ee','#d9c8ff','#e23cf0','#f7dcf3','#566fb8','#9a434b','#4a74f5','#dc4684','#7d8494','#8fd3ff'];
 const DSBI={
   pen:'<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>',
   fill:'<path d="M6 11l6-6 7 7-6 6z"/><path d="M3 21h0"/><path d="M19 15s2 2.4 2 3.5a2 2 0 0 1-4 0c0-1.1 2-3.5 2-3.5z" fill="currentColor"/>',
@@ -6180,10 +6219,12 @@ function drawDraft(ctx,g,R,box,P){
 /* ---------- 14.12: auto-journal (user: «автоматично записувати угоди в журнал + 4 фото») ----------
    Every closed live trade (flat → position → flat on the Quantower account) waits ~60 s, so the chart shows what came after the exit,
    then gets four pictures drawn off screen from this chart's own settings, the way the user takes them by hand:
-     1 «Day»   — the whole session in 1-minute candles with the volume profile and VWAP,
-     2 «Zoom»  — about an hour before the entry to half an hour after the exit, candles, profile, VWAP and CVD,
-     3 «CVD»   — ~40 bars of compact footprint cells with CVD and the bar statistics,
-     4 «Prints» — ~22 bars of the full footprint (the prints) around the trade.
+   (16.12, user: «вони занадто далеко від мого входу»: every picture ends one bar after the exit, then an empty part on the right)
+     1 «Day»    — ~480 one-minute candles (~8 h) with the volume profile and VWAP, 20% empty,
+     2 «Zoom»   — ~73 bars of compact footprint cells, profile, VWAP, CVD and the bar statistics, 27% empty,
+     3 «CVD»    — ~15 bars of the full footprint (numbers), CVD and the statistics, the entry near the middle, 35% empty,
+     4 «Prints» — ~11 bars of the full footprint, 28% empty.
+   A longer trade widens the picture to the left, so the entry always has a few bars before it.
    The trade and its pictures go as one JSON file into a folder the user picks once (Chrome asks to allow writing there);
    the Trading Journal's desktop app reads that folder and files each trade into its day. Until the folder may be written,
    finished trades wait in this browser (IndexedDB), nothing is lost on a reload. */
@@ -6214,40 +6255,42 @@ function jrnPane(mod,fp){
   const src=jrnSrc(!!fp); const c=JSON.parse(JSON.stringify(src?paneCfg(src):{bt:'1m'}));
   Object.assign(c,{view:'chart',dom:false,float:null,min:false,bt:'1m'}); c.ind=c.ind||{}; mod(c.ind); return makePane(c);
 }
-// draws bars a..b (inclusive) across the plot; two passes, the second with the real right edge R
-// minSpan (ticks): the price scale shows at least that many ticks — a footprint fitted to a few bars gets rows so thin that the
-// cells blur into each other, unlike his chart (14.12: «футпринт взагалі по іншому виглядає»)
-function jrnDraw(P,a,b,W,H,minW,minSpan){
-  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d'), B=bars('1m'), last=B.length-1;
-  a=clamp(a,0,last); b=clamp(b,a,last); let R=W-66-10;
-  let lo=Infinity, hi=-Infinity; for(let i=a;i<=b;i++){if(B[i].l<lo) lo=B[i].l; if(B[i].h>hi) hi=B[i].h}
-  for(let k=0;k<3;k++){
-    const bw=Math.max(minW||1,(R-8)/(b-a+1)); Object.assign(P.V,{barW:bw,scroll:b-last,lastN:0,fit:false,hover:null,userY:false,yoff:0});
-    if(minSpan&&k&&P.V.g&&isFinite(lo)){const span=Math.max((hi-lo)*1.18,minSpan); Object.assign(P.V,{autoY:false,userY:true,tickPx:P.V.g.pH/span,center:(hi+lo)/2})}
-    else P.V.autoY=true;
-    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H); drawChart(P,ctx,W,H); if(P.V.g) R=P.V.g.R;
+// 16.12: draws n bars that end with bar b; the part gap (0..1) of the plot to the right of b stays empty (an old trade shows there the
+// real bars that came later). Two passes: the first one only measures the plot (its height, the profile's side), the second is the picture.
+// The price scale is fitted to those n bars and the fills (px, ticks), not to the later bars, with the margins of the auto scale.
+// minSpan (ticks): the scale shows at least that many ticks — a quiet market does not become a few huge rows
+function jrnDraw(P,b,n,gap,px,W,H,minSpan){
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d'), B=bars('1m'), last=B.length-1, F=P.S.ind.fp;
+  let lo=Infinity, hi=-Infinity; for(let i=Math.max(0,b-n+1);i<=b;i++){if(B[i].l<lo) lo=B[i].l; if(B[i].h>hi) hi=B[i].h}
+  for(const p of px) if(isFinite(p)){lo=Math.min(lo,p); hi=Math.max(hi,p)}
+  const span=Math.max(hi-lo,(minSpan||0)*.82,2); hi=(hi+lo+span)/2;
+  for(let k=0;k<2;k++){
+    const g=P.V.g, plotW=g?g.plotW:W-66, R=g?g.R:plotW-10, side=P.S.ind.prof.on&&P.S.ind.prof.side==='right';
+    const E=side?Math.min(plotW*(1-gap),R-plotW*.05):plotW*(1-gap), bw=(E-8)/n;   // E: where bar b ends; never under a profile docked on the right
+    Object.assign(P.V,{barW:bw,scroll:b-last+(R-E)/bw,lastN:0,fit:false,hover:null,yoff:0,autoY:!g,userY:!!g});
+    if(g){const tp=clamp(g.pH*.82/span,.05,60); P.V.tickPx=tp; P.V.center=hi+span*.10/.82-g.pH/2/tp;
+      if(F.on&&F.rows!=='auto'&&F.rows*tp<13) F.rows='auto'}   // his fixed row size is too thin for numbers at this scale
+    if((!F.on||bw<F.lodBar)&&P.S.props.style==='none') P.S.props.style='candle';   // a «footprint only» window without its footprint would be empty
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H); drawChart(P,ctx,W,H);
   }
   return cv;
 }
 const jrnBarAt=t=>{const B=bars('1m'); let lo=0,hi=B.length-1; if(hi<0) return 0; while(lo<hi){const m=(lo+hi+1)>>1; if(B[m].t0<=t) lo=m; else hi=m-1} return lo};
 function jrnShots(r){
   const B=bars('1m'); if(!B.length) return [];
-  const W=1920, H=1080, i0=jrnBarAt(r.t0), i1=jrnBarAt(r.t1), d=Math.floor(r.t0/DAY);
-  let da=i0, db=i1; while(da>0&&Math.floor(B[da-1].t0/DAY)===d) da--; while(db<B.length-1&&Math.floor(B[db+1].t0/DAY)===d) db++;
-  const mid=(i0+i1)>>1, out=[], jpg=cv=>cv.toDataURL('image/jpeg',.9);
-  const span=(n,c)=>[c-Math.floor(n/2),c+Math.ceil(n/2)-1];
+  const W=1920, H=1080, i0=jrnBarAt(r.t0), i1=jrnBarAt(r.t1), b=Math.min(B.length-1,i1+1), L=b-i0+1, px=[+r.entry,+r.exit];
+  const out=[], jpg=cv=>cv.toDataURL('image/jpeg',.9);
+  // n bars, at least lead bars before the entry; when the history starts later, fewer bars, but not under min (the rest stays empty)
+  const cnt=(n,lead,min)=>Math.max(min,Math.min(Math.max(n,L+lead),b+1));
+  const on=(I,k,o)=>{I[k]={...(I[k]||{}),on:true,hide:false,...o}}, off=(I,k)=>{I[k]={...(I[k]||{}),on:false}};
+  // the footprint in the copy: numbers from 50 px a bar (a 3-digit «bid x ask» still fits), compact cells below that, plain candles under 8 px (no room for a cell)
+  const fp=(I,num)=>on(I,'fp',{view:'zoom',minBar:num?50:1e6,lod:true,lodBar:8});
+  const shot=(name,fpWin,mod,n,gap,pts)=>out.push({name,data:jpg(jrnDraw(jrnPane(mod,fpWin),b,n,gap,px,W,H,Math.round(pts/TICK)))});
   try{
-    let P=jrnPane(I=>{I.fp={...(I.fp||{}),on:false}; I.prof={...(I.prof||{}),on:true}; I.vwap={...(I.vwap||{}),on:true}; I.cvd={...(I.cvd||{}),on:false}; I.stats={...(I.stats||{}),on:false}});
-    out.push({name:'Day',data:jpg(jrnDraw(P,da,db,W,H))});
-    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:false}; I.prof={...(I.prof||{}),on:true}; I.vwap={...(I.vwap||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}; I.stats={...(I.stats||{}),on:false}});
-    out.push({name:'Zoom',data:jpg(jrnDraw(P,Math.max(da,i0-60),Math.min(B.length-1,i1+30),W,H))});
-    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true,lod:true}; I.cvd={...(I.cvd||{}),on:true}},true);
-    {const F=P.S.ind.fp, n=Math.max(i1-i0+20,46), [a,b]=span(n,mid); P.S.ind.fp.minBar=Math.max(F.minBar||60,(W-76)/n+2); out.push({name:'CVD',data:jpg(jrnDraw(P,a,b,W,H,0,Math.round(70/TICK)))})}
-    // 14.12 (user: «вони відрізняються»): the prints picture is his footprint chart as he sees it — his bar width (so as many bars
-    // as on his screen) and the price scale fitted to those bars, like his chart does
-    P=jrnPane(I=>{I.fp={...(I.fp||{}),on:true}; I.cvd={...(I.cvd||{}),on:true}},true);
-    {const F=P.S.ind.fp, bw0=clamp(+P.V.barW||F.minBar||70,30,200), n=clamp(Math.round((W-76)/bw0),Math.min(10,i1-i0+4),60), [a,b]=span(Math.max(n,i1-i0+4),mid);
-     F.minBar=Math.min(F.minBar||60,(W-76)/(b-a+1)-1); out.push({name:'Prints',data:jpg(jrnDraw(P,a,b,W,H,F.minBar,Math.round(20/TICK)))})}
+    shot('Day',false,I=>{off(I,'fp'); on(I,'prof'); on(I,'vwap'); off(I,'cvd'); off(I,'stats')},cnt(480,60,120),.20,0);
+    shot('Zoom',true,I=>{fp(I,false); on(I,'prof'); on(I,'vwap'); on(I,'cvd'); on(I,'stats')},cnt(73,15,40),.27,70);
+    shot('CVD',true,I=>{fp(I,true); on(I,'cvd'); on(I,'stats')},cnt(15,4,15),.35,20);
+    shot('Prints',true,I=>{fp(I,true); on(I,'cvd')},cnt(11,3,11),.28,20);
   }catch(e){console.warn('journal shots',e)}
   return out;
 }
@@ -7771,6 +7814,8 @@ async function importSettings(file,replace){
 function lsPutAll(keys,replace){
   if(replace){const old=[]; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith('potik.')) old.push(k)} old.forEach(k=>localStorage.removeItem(k))}
   let n=0; for(const [k,v] of Object.entries(keys)) if(k.startsWith('potik.')&&typeof v==='string'){try{localStorage.setItem(k,v); n++}catch(e){}}
+  // 16.12: drawings from a file older than the new Long / Short colours: let the '.pos4' repaint run again after the reload
+  for(const k in keys) if(/^potik\.drawings\.v1(\.[A-Z0-9]+)?$/.test(k)&&!keys[k+'.pos4']) try{localStorage.removeItem(k+'.pos4')}catch(e){}
   return n;
 }
 // 13.12: the page saves its layout and drawings on pagehide, which would overwrite what was just restored / imported: write it again last
@@ -8027,7 +8072,7 @@ document.addEventListener('keydown',e=>{
   // arrow keys: move the selected drawing, otherwise scroll / zoom the chart (held keys run in the frame loop)
   if(e.key.startsWith('Arrow')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault();
-    const list=selected().filter(d=>!d.st.lock);
+    const list=selected().filter(d=>!d.st.lock&&d.type!=='vpz');   // 16.12: HVN / LVN zones move only with the mouse on the profile
     if(list.length&&P&&P.V.g){
       if(!e.repeat) snapshot();
       const g=P.V.g, dt_=(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0)*(g.tAt(P.V.barW)-g.tAt(0))*(e.shiftKey?10:1), dp=(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)*(e.shiftKey?4:1);
@@ -8539,7 +8584,7 @@ function wireCanvas(P){
         if(e.shiftKey){P.drag={z:'box',x:p.x,y:p.y,moved:false,hit:h&&h.d}; V.box=[p.x,p.y,p.x,p.y]; return}   // Shift: click toggles a drawing, drag selects a box
         if(h&&h.d.st.lock){selId=h.d.id; SEL.clear(); allDirty()}
         else if(h){if(!isSel(h.d)){selId=h.d.id; SEL.clear()} else selId=h.d.id; snapshot();
-          const list=(h.h==='body'||h.h==='move')?selected().filter(d=>!d.st.lock).map(d=>({d,o:JSON.parse(ser(d))})):null;
+          const list=(h.h==='body'||h.h==='move')?selected().filter(d=>!d.st.lock&&(d.type!=='vpz'||d===h.d)).map(d=>({d,o:JSON.parse(ser(d))})):null;
           P.drag={z:'edit',e:{d:h.d,h:h.h,o:JSON.parse(ser(h.d)),list,p0:ptAt(P,p)},x:p.x,y:p.y,moved:false,type:e.pointerType}; allDirty(); return}
         else if(selId!=null||SEL.size){selId=null; SEL.clear(); allDirty()}}
       begin(p,e.pointerType); if(P.drag.z==='plot'||P.drag.z==='lower') cv.style.cursor='grabbing';
@@ -8596,7 +8641,9 @@ function wireCanvas(P){
     else if(drag&&drag.z==='brush'){if(drag.d.pts.length<2) DR=DR.filter(x=>x!==drag.d); setTool('cursor'); save()}
     else if(drag&&drag.z==='box'&&!drag.moved){V.box=null; const d=drag.hit; if(d){if(isSel(d)){SEL.delete(d.id); if(selId===d.id){selId=SEL.size?[...SEL][0]:null; if(selId!=null) SEL.delete(selId)}} else{if(selId!=null) SEL.add(selId); selId=d.id}}}
     else if(drag&&drag.z==='box'){const g=V.g, [x0,y0,x1,y1]=V.box||[0,0,0,0], inR=(x,y)=>x>=Math.min(x0,x1)&&x<=Math.max(x0,x1)&&y>=Math.min(y0,y1)&&y<=Math.max(y0,y1); V.box=null;
-      if(g){SEL.clear(); selId=null; for(const d of DR){if(!visibleIn(d,P)) continue; const pts=[d.a,d.b,...(d.pts||[])].filter(Boolean).map(q=>[g.xAt(q.t),g.yOf(q.p)]); if(d.type==='hline') pts.push([(x0+x1)/2,g.yOf(d.p)]); if(d.t0!=null) pts.push([g.xAt(d.t0),g.yOf(d.entry)]); if(pts.some(([x,y])=>inR(x,y))) SEL.add(d.id)}
+      if(g){SEL.clear(); selId=null; for(const d of DR){if(!visibleIn(d,P)) continue;
+        if(d.type==='vpz'){const b=vpzArea(d,g); if(b&&b[0]<=Math.max(x0,x1)&&b[2]>=Math.min(x0,x1)&&b[1]<=Math.max(y0,y1)&&b[3]>=Math.min(y0,y1)) SEL.add(d.id); continue}   // 16.12: only on the profile
+        const pts=[d.a,d.b,...(d.pts||[])].filter(Boolean).map(q=>[g.xAt(q.t),g.yOf(q.p)]); if(d.type==='hline') pts.push([(x0+x1)/2,g.yOf(d.p)]); if(d.t0!=null) pts.push([g.xAt(d.t0),g.yOf(d.entry)]); if(pts.some(([x,y])=>inR(x,y))) SEL.add(d.id)}
         if(SEL.size){selId=[...SEL][0]; SEL.delete(selId)}}}
     else if(drag&&drag.z==='edit'){ if(drag.moved) save(); else UNDO.pop() }
     else if(drag&&drag.z==='domtrade'){if(!drag.moved&&e.type==='pointerup') domClick(P,drag.p0)}   // a DOM click trades on release, only if the pointer did not move
