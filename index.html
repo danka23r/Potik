@@ -272,20 +272,59 @@ canvas.eq{display:block;width:100%;height:150px;border:1px solid var(--q251e2c,#
 #setupb.on{color:#4cc38a}
 .hbtn:disabled{opacity:.4;cursor:default}
 .sim.rp{color:#ffd166;border-color:#5c4a1f}.sim.csv{color:#8fd3ff;border-color:#1f4a5c}.sim.ws{color:#4cc38a;border-color:#1f5c4a}
-.rbar{display:flex;align-items:center;gap:6px;flex:none;height:34px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--q120d16,#120d16);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-.rbar[hidden]{display:none}
-.rbar select{height:24px;padding:0 4px;border:1px solid var(--q2c2433,#2c2433);border-radius:4px;background:transparent;color:var(--qcfc6d9,#cfc6d9);font-size:12px}
+/* 16.12: replay bar — one system: icon buttons without frames, fields with a thin frame, Play the only filled button; thin lines between the groups */
+.rbar{--rh:color-mix(in srgb,var(--text) 9%,var(--bg));--ra:color-mix(in srgb,var(--text) 16%,var(--bg));display:flex;align-items:center;gap:4px 8px;flex:none;min-height:36px;padding:4px max(16px,env(safe-area-inset-right,0px)) 4px max(16px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;white-space:nowrap}
+.rbar [hidden],.rbar[hidden]{display:none}
+.rgrp{display:flex;align-items:center;gap:2px;flex:none}
+.rgrp+.rgrp{padding-left:9px;position:relative}
+.rgrp+.rgrp::before{content:"";position:absolute;left:0;top:50%;width:1px;height:16px;margin-top:-8px;background:var(--line)}
+.rday{color:var(--text);font-variant-numeric:tabular-nums}
+.rbar button{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 8px;border-radius:4px;color:color-mix(in srgb,var(--text) 78%,var(--bg));font-size:12px;line-height:1}
+.rbar button svg{width:18px;height:18px;flex:none;display:block}
+.rbar .ric{width:30px;padding:0}
+.rbar button:hover{color:var(--text);background:var(--rh)}
+.rbar button:active{background:var(--ra)}
+.rbar button:disabled{opacity:.4;cursor:default;background:none}
+body.rppick .rbar [data-r="pick"]{color:var(--text);background:var(--ra)}
+.rbar .rplay{width:36px;margin:0 2px;color:#fff;background:var(--mag)}
+.rbar .rplay:hover{color:#fff;background:color-mix(in srgb,var(--mag) 88%,#fff)}
+.rbar .rplay:active{background:color-mix(in srgb,var(--mag) 84%,#000)}
+.rplay .i-pause,.rplay[data-state="playing"] .i-play{display:none}
+.rplay[data-state="playing"] .i-pause{display:block}
+.rbar .rexit{gap:4px;padding:0 8px 0 6px;margin-left:4px;border:1px solid var(--line);color:var(--text)}
+.rbar .rexit svg{width:14px;height:14px}
+.rbar select,.rchk input[type=number]{height:26px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;font-variant-numeric:tabular-nums}
+.rbar select{padding:0 4px;margin-left:2px;cursor:pointer}
+.rbar select option{background:var(--bar)}
+.rbar select:hover,.rchk input[type=number]:hover{border-color:var(--dim)}
+.rseek{flex:1 1 200px;min-width:200px;gap:10px}
+/* the line is a border-image reaching out from the thumb: left of it the part already played. No script needed */
+#rslider{-webkit-appearance:none;appearance:none;flex:1 1 auto;width:0;min-width:80px;height:26px;margin:0;background:none;overflow:hidden;cursor:pointer}
+#rslider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border:0;border-radius:50%;background:var(--text);border-image:linear-gradient(90deg,var(--mag) 50%,var(--dim) 0) 0 1/calc(50% - 1.5px) 100vw/0 100vw}
+#rslider::-moz-range-track{height:3px;background:var(--dim)}
+#rslider::-moz-range-progress{height:3px;background:var(--mag)}
+#rslider::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--text)}
+#rslider:focus-visible{outline-offset:-1px;border-radius:4px}
+.rtime{font-family:var(--f-num);font-size:12px;color:var(--text);min-width:86px;font-variant-numeric:tabular-nums}
+.rchk{display:flex;align-items:center;gap:6px;color:var(--muted);cursor:pointer}
+.rchk:hover{color:var(--text)}
+.rchk input[type=checkbox]{width:14px;height:14px;margin:0;accent-color:var(--mag);cursor:pointer}
+.rchk input[type=number]{width:56px;padding:0 4px;font-family:var(--f-num)}
+.rchk:has(input[type=checkbox]:not(:checked)) input[type=number]:not(:focus){color:var(--muted)}
+/* narrow window: the slider takes a row of its own, nothing hides behind a scroll */
+@media (max-width:1120px){.rbar{flex-wrap:wrap}.rgo{margin-left:auto}.rgo.rgrp::before{display:none}.rseek{order:1;flex-basis:calc(100% - 300px)}.rseek.rgrp{padding-left:0}.rseek.rgrp::before{display:none}.rflt{order:2}}
+@media (max-width:699px){.rseek{flex-basis:100%}.rflt.rgrp{padding-left:0}.rflt.rgrp::before{display:none}.rgo{order:3}}
+@media (max-width:479px){.rbar{column-gap:6px}.rgo.rgrp{padding-left:0}.rbar .rexit{width:28px;padding:0}.rexit span{display:none}.rbar button:not(.ric,.rplay,.rexit){padding:0 6px}}
+/* the top bar while replaying: same heights and states; its second Play steps aside, the speed stays */
+#srcb,#pp,#spd{height:23px}
+#srcb{display:inline-flex;align-items:center}
+#pp[hidden],#spd[hidden]{display:none}
+#pp{padding:0 8px}
+#spd{cursor:pointer}#spd:hover{border-color:var(--dim)}
+#pp:active,#rpb:active:not(:disabled){background:color-mix(in srgb,var(--text) 16%,var(--bar))}
 body.rppick canvas{cursor:crosshair!important}
-.rbar button{padding:4px 8px;border:1px solid var(--q2c2433,#2c2433);border-radius:4px;color:var(--qcfc6d9,#cfc6d9);font-size:12px}
-.rbar button:hover{color:#fff;border-color:var(--q4a3a52,#4a3a52);background:var(--q1d1622,#1d1622)}
-.rtag{font-size:10px;font-weight:600;color:#ffd166;border:1px solid #5c4a1f;border-radius:4px;padding:1px 6px}
-.rday{color:var(--text);font-size:12px;margin-right:4px}
-#rslider{flex:1 1 160px;min-width:120px;accent-color:var(--qe23cf0,#e23cf0)}
-.rtime{font-family:var(--f-num);font-size:12px;color:var(--text);min-width:86px}
-.rchk{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
-.rchk input[type=number]{width:56px;background:var(--q0d0a10,#0d0a10);border:1px solid var(--q3a3042,#3a3042);border-radius:4px;padding:2px 4px;font-family:var(--f-num);font-size:12px;color:var(--text)}
-.rbar .sp{flex:0 0 4px}
-.rbar .rexit{color:#ffd166;border-color:#5c4a1f}
+body.rppick #rpb{color:var(--text);border-color:var(--dim)}
+.app:has(>.rbar:not([hidden])) #pp{display:none}
 .busy{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:rgba(0,0,0,.45)}
 .busy[hidden]{display:none}
 .busy .bx{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--q141017,#141017);border:1px solid var(--q2c2433,#2c2433);border-radius:10px;color:var(--text);font-size:13px}
@@ -767,7 +806,7 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
       <button type="button" class="hbtn hic" id="setb" title="Settings: every tool in one place" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.6h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.8l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.8L4.5 9l1.7-2.9 2.3.8 1.6-.9z"/><circle cx="12" cy="12" r="2.7"/></svg></button>
       <button type="button" class="hbtn" id="appb" title="Appearance & language" hidden>Aa</button>
       <button type="button" class="hbtn" id="datab" title="Instrument, session, data source, tick import" hidden>Data</button>
-      <button type="button" class="hbtn hic" id="rpb" title="Replay: click, then click the bar to start from (like TradingView)" aria-label="Replay"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 5 3 10l6 5V5Zm8 0-6 5 6 5V5Z" fill="currentColor"/></svg></button>
+      <button type="button" class="hbtn hic" id="rpb" title="Replay: click, then click the bar to start from (like TradingView)" aria-label="Replay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 6.5v11L4 12zM20 6.5v11L12.5 12z"/></svg></button>
       <span class="sim" id="srcb">SIM</span>
       <span class="clk" id="clk">--:--:-- ET</span>
       <button class="pp" id="pp" type="button">Pause</button>
@@ -775,20 +814,27 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
     </div>
   </header>
   <div class="rbar" id="rbar" role="toolbar" aria-label="Replay" hidden>
-    <span class="rtag">Replay</span><span class="rday" id="rday"></span>
-    <button type="button" data-r="start" title="Back to where the replay started">⏮</button>
-    <button type="button" data-r="pick" title="Pick another start on the chart">✂</button>
-    <button type="button" data-r="sb" title="One step back">◀</button>
-    <button type="button" data-r="pp" title="Play / pause">⏯</button>
-    <button type="button" data-r="sf" title="One step forward">▶</button>
-    <select id="rstep" aria-label="Step" title="Step size"><option value="bar">1 bar</option><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select>
-    <input type="range" id="rslider" aria-label="Session time" min="0" max="1" value="0">
-    <span class="rtime" id="rtime"></span>
-    <label class="rchk" title="Pause the replay when a single print is at least this size"><input type="checkbox" id="rbig"> Pause on prints ≥ <input type="number" id="rbign" min="10" max="5000" step="5" value="100" aria-label="Print size"></label>
-    <span class="sp"></span>
-    <button type="button" data-r="report">Report</button>
-    <button type="button" data-r="setup">Session…</button>
-    <button type="button" data-r="exit" id="rexit" class="rexit">Exit replay</button>
+    <div class="rgrp"><span class="rday" id="rday"></span></div>
+    <div class="rgrp">
+      <button type="button" class="ric" data-r="start" title="Back to where the replay started" aria-label="Back to where the replay started"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6v12M20 12H9M13 7.5L8.5 12l4.5 4.5"/></svg></button>
+      <button type="button" class="ric" data-r="pick" title="Pick another start on the chart" aria-label="Pick another start on the chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L20 17M8.6 15.6L20 7"/></svg></button>
+      <button type="button" class="ric" data-r="sb" title="One step back" aria-label="One step back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6v12M18 6.5v11L10 12z"/></svg></button>
+      <button type="button" class="rplay" data-r="pp" data-state="paused" title="Play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg></button>
+      <button type="button" class="ric" data-r="sf" title="One step forward" aria-label="One step forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 6v12M6 6.5v11l8-5.5z"/></svg></button>
+      <select id="rstep" aria-label="Step" title="Step size" autocomplete="off"><option value="bar" selected>1 bar</option><option value="60">1 min</option><option value="300">5 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select>
+    </div>
+    <div class="rgrp rseek">
+      <input type="range" id="rslider" aria-label="Session time" min="0" max="1" value="0">
+      <span class="rtime" id="rtime"></span>
+    </div>
+    <div class="rgrp rflt">
+      <label class="rchk" title="Pause the replay when a single print is at least this size"><input type="checkbox" id="rbig"> Pause on prints ≥ <input type="number" id="rbign" min="10" max="5000" step="5" value="100" aria-label="Print size"></label>
+    </div>
+    <div class="rgrp rgo">
+      <button type="button" data-r="report">Report</button>
+      <button type="button" data-r="setup">Session…</button>
+      <button type="button" data-r="exit" id="rexit" class="rexit" title="Exit replay" aria-label="Exit replay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Exit replay</span></button>
+    </div>
   </div>
   <div class="mrow" id="mrow">
   <main class="ws l3" id="ws">
@@ -1074,7 +1120,7 @@ let XMODE=(()=>{try{const v=localStorage.getItem('potik.xmode'); if(['all','one'
 const G={speed:1,playing:true,globalX:XMODE==='all',cross:null,hideDraw:(()=>{try{return localStorage.getItem('potik.hidedraw')==='1'}catch(e){return false}})()};
 const setHideDraw=v=>{G.hideDraw=v; try{localStorage.setItem('potik.hidedraw',v?'1':'0')}catch(e){} const b=document.getElementById('hidb'); if(b) b.setAttribute('aria-pressed',v); for(const P of panes) P.dirty=true};
 // replay: the session being replayed, its checkpoints (rewind), blind training, pause on big trades, the live point to return to
-const RP={on:false,day:-1,start:0,blind:false,big:0,cps:[],cpMax:-1e9,id:'',j0:0,hit:null,ended:false,seeking:false,live:null,poff:0,reported:false};
+const RP={on:false,day:-1,start:0,blind:false,big:0,cps:[],cpMax:-1e9,cpk:new Set(),cpFrom:-1e9,bk0:-1e9,sp:0,hm:null,id:'',j0:0,hit:null,ended:false,seeking:false,live:null,poff:0,reported:false};
 let READY=false;
 
 /* ---------- data store (feed-agnostic: a real connector would call addTrade) ---------- */
@@ -1160,7 +1206,7 @@ function addVol(t,px,bv,av,n){
   D.last=px; D.lastSide=av>=bv?1:-1;
 }
 function addTrade(t,side,size,px){
-  if(BK.on){bkMoveTo(side>0?px-1:px); bkExec(px,size); if(px!==D.last) bkClearChg()}
+  if(BK.tch) bkTouch(t,side,px); else if(BK.on){bkMoveTo(side>0?px-1:px); bkExec(px,size); if(px!==D.last) bkClearChg()}
   addVol(t,px,side<0?size:0,side>0?size:0,1); finalize();
   TP.push(t,px,size,side); atAdd(t,px,size,side);
   if(BRK.on){brkOnTrade(t,side,size,px); if(ALERTS.length&&!RP.seeking) alertTrade(size,side,px)}
@@ -1249,12 +1295,26 @@ const saveTape=()=>{try{localStorage.setItem('potik.tape.v1',JSON.stringify(TSCF
    Plain and iceberg walls stop price until enough of them is traded; every trade hits the queue at its price.
    A 96-level snapshot is stored every second of market time for the heatmap and DOM Power. Runs from today's open. */
 const BKN=8192, BKL=60;
-const BK={on:false,base:0,bs:new Float64Array(BKN),ws:new Float64Array(BKN),chg:new Float64Array(BKN),walls:[],bid:0,step:0,lastSnap:-1e9};
+const BK={on:false,base:0,bs:new Float64Array(BKN),ws:new Float64Array(BKN),chg:new Float64Array(BKN),walls:[],bid:0,step:0,lastSnap:-1e9,
+  /* 16.12 (user: «бектести на реальних даних, а не на припущеннях»): with Quantower prices nothing in the book is made up.
+     real: sizes come only from quotes, book messages or the recording (bkInit / bkMoveTo / bkStep then invent nothing);
+     rec: there is a real book to show now, known from price lo to price hi; ask: the real best ask;
+     tch: no live quotes (replay, saved history) → best bid / ask = the last real sell / buy print (tb / ta); pt: time of the last price change */
+  real:false,rec:false,tch:false,ask:0,lo:0,hi:0,tb:NaN,ta:NaN,pt:0};
+const bkHas=()=>{brSync(); return !BK.real||BK.rec};
+function bkTouch(t,side,px){
+  if(side>0){BK.ta=px; if(!(BK.tb<px)) BK.tb=px-1} else{BK.tb=px; if(!(BK.ta>px)) BK.ta=px+1}   // the other side was passed by this print: it cannot stand there any more
+  if(px!==D.last) BK.pt=t;
+}
+function bkClear(){BK.bs.fill(0); BK.ws.fill(0); BK.chg.fill(0); BK.walls.length=0; BK.rec=false}
+// contracts ahead of a limit order at px: the real size there; Infinity = not known, then only a print through the price fills it
+const bkQueue=(side,px)=>!BK.real?bkSize(px):BK.rec&&(side>0?px>=BK.lo:px<=BK.hi)?bkSize(px):Infinity;
 const bkI=px=>px-BK.base;
 const bkTgt=d=>5+12*(1-Math.exp(-d/7))+(d%4===0?3:0);   // average resting size d ticks from the touch
 function bkSize(px){const i=px-BK.base; return i<0||i>=BKN?0:Math.max(0,Math.round(BK.bs[i]+BK.ws[i]))}
 function bkInit(p){
   BK.bid=Math.floor(p); BK.base=BK.bid-BKN/2; BK.bs.fill(0); BK.ws.fill(0); BK.chg.fill(0); BK.walls.length=0;
+  if(BK.real){BK.rec=false; BK.ask=BK.bid+1; return}
   for(let d=0;d<BKL;d++){BK.bs[bkI(BK.bid-d)]=Math.round(bkTgt(d)*(.6+.8*rnd())); BK.bs[bkI(BK.bid+1+d)]=Math.round(bkTgt(d)*(.6+.8*rnd()))}
 }
 function bkShift(){   // keep the price window centred in the arrays
@@ -1270,6 +1330,10 @@ function bkDropWalls(test){
 // price moved: the levels it crossed were traded through and now belong to the other side
 function bkMoveTo(nb){
   const ob=BK.bid; if(nb===ob) return;
+  if(BK.real){   // the levels price went through are gone; what stands there now comes with the next quote or book
+    if(Math.abs(nb-(BK.base+BKN/2))>BKN/4){BK.base=nb-BKN/2; BK.bs.fill(0)}
+    else if(nb>ob){for(let px=ob+1;px<=nb;px++) BK.bs[bkI(px)]=0} else for(let px=nb+1;px<=ob;px++) BK.bs[bkI(px)]=0;
+    BK.bid=nb; if(BK.ask<=nb) BK.ask=nb+1; return}
   if(Math.abs(nb-ob)>BKL){bkInit(nb+.5); return}
   if(nb>ob){
     bkDropWalls(w=>w.px>ob&&w.px<=nb);
@@ -1286,6 +1350,7 @@ function bkMoveTo(nb){
 }
 // a trade takes size from the queue at its price: base orders first, then walls (icebergs refill)
 function bkExec(px,size){
+  if(BK.real) return;
   const i=bkI(px); let r=size, k=Math.min(BK.bs[i],r); BK.bs[i]-=k; r-=k;
   if(r>0&&BK.ws[i]>0){
     let dead=false;
@@ -1307,6 +1372,7 @@ function bkHold(p0,dp){
 }
 function bkClearChg(){const i0=Math.max(0,bkI(BK.bid-BKL-5)), i1=Math.min(BKN,bkI(BK.bid+BKL+6)); BK.chg.fill(0,i0,i1)}
 function bkStep(h){
+  if(BK.real) return;
   BK.step++;
   const b=BK.bid, a=b+1;
   for(let d=0;d<BKL;d++){
@@ -1335,10 +1401,15 @@ function bkStep(h){
 // heatmap history: one snapshot per second, 47 levels below the bid .. 48 above it
 const HM={L:240,H:119,n:0,cap:4096,t:new Float64Array(4096),bid:new Int32Array(4096),sz:new Uint16Array(4096*240),   // 17.11: 240 levels (was 96) for a Bookmap-like heatmap
   push(){
-    if(this.n===this.cap){const c=this.cap*2, t=new Float64Array(c), b=new Int32Array(c), s=new Uint16Array(c*this.L); t.set(this.t); b.set(this.bid); s.set(this.sz); this.t=t; this.bid=b; this.sz=s; this.cap=c}
+    if(this.n===this.cap) this.grow();
     const i=this.n++, o=i*this.L, lo=BK.bid-this.H; this.t[i]=sim.t; this.bid[i]=BK.bid;
     for(let k=0;k<this.L;k++) this.sz[o+k]=Math.min(65535,bkSize(lo+k));
   },
+  put(t,bid,M,base){   // a recorded book: M key → size, key = (price - base) * 2 + (0 bid, 1 ask)
+    if(this.n===this.cap) this.grow(); const i=this.n++, o=i*this.L, lo=bid-this.H; this.t[i]=t; this.bid[i]=bid; this.sz.fill(0,o,o+this.L);
+    for(const [k,z] of M){const j=base+(k>>1)-lo; if(j>=0&&j<this.L) this.sz[o+j]=Math.min(65535,z)}
+  },
+  grow(){const c=this.cap*2, t=new Float64Array(c), b=new Int32Array(c), s=new Uint16Array(c*this.L); t.set(this.t); b.set(this.bid); s.set(this.sz); this.t=t; this.bid=b; this.sz=s; this.cap=c},
   lower(t){let a=0,b=this.n; while(a<b){const m=(a+b)>>1; if(this.t[m]<t)a=m+1; else b=m} return a}};
 // Time & Sales: ring buffer of the last 65,536 trades
 const TP={cap:1<<16,n:0,lo:0,cnt(){return Math.min(this.n-this.lo,this.cap)},t:new Float64Array(1<<16),px:new Int32Array(1<<16),sz:new Int32Array(1<<16),sd:new Int8Array(1<<16),
@@ -1356,6 +1427,7 @@ const saveNotes=()=>{try{localStorage.setItem('potik.notes'+PKEY,JSON.stringify(
 /* ---------- simulated broker: orders, fills, position, brackets, journal, alerts ----------
    Market orders fill at the best bid / ask plus slippage. Limit orders join the queue at their price and fill once
    the volume traded there exceeds the size that was ahead of them, or at once when price trades through.
+   With Quantower prices that size is the real one; where it is not known (no book record), only a trade through the price fills.
    Stop orders become market orders when price reaches them. An ATM strategy wraps each entry in an OCO bracket
    (stop + up to 3 targets) with optional breakeven and trailing stop. Account, journal, ATMs and alerts persist. */
 const ACC_DEF=()=>({start:50000,balance:50000,contract:'NQ',commission:2.25,slip:1,qty:1,atm:1,clickTrade:true,dblClick:false,tradeBar:false,sound:true});
@@ -1377,7 +1449,7 @@ const saveAlerts=()=>{try{localStorage.setItem('potik.alerts.v1',JSON.stringify(
 const ALOG=[];
 const BRK={on:false,q:0,avg:0,orders:[],hist:[],fills:[],brk:[],nid:1,round:null,dayBal:0,ver:0};
 const usdTick=()=>INS.usd;   // $ per tick of the instrument
-const bestBid=()=>BK.bid, bestAsk=()=>LV.mode==='qt'&&FEED.qt&&FEED.ask>BK.bid&&FEED.ask-BK.bid<50?FEED.ask:BK.bid+1;   // live: the real ask from the Quantower feed when it has one
+const bestBid=()=>{brSync(); return BK.bid}, bestAsk=()=>{if(LV.mode!=='qt'&&BK.real){brSync(); return BK.ask} return LV.mode==='qt'&&FEED.qt&&FEED.ask>BK.bid&&FEED.ask-BK.bid<50?FEED.ask:BK.bid+1};   // live: the real ask from the Quantower feed when it has one
 const sideTxt=s=>s>0?'Buy':'Sell';
 function brkChanged(){BRK.ver++; allDirty()}
 function retire(o){const i=BRK.orders.indexOf(o); if(i>=0) BRK.orders.splice(i,1); BRK.hist.push(o); if(BRK.hist.length>300) BRK.hist.shift()}
@@ -1391,7 +1463,7 @@ function placeOrder(spec){
   if(o.type==='LMT'){
     if(o.side>0&&o.px>=bestAsk()){fillOrder(o,o.qty,bestAsk(),sim.t); return o}   // marketable: fills at the better price
     if(o.side<0&&o.px<=bestBid()){fillOrder(o,o.qty,bestBid(),sim.t); return o}
-    o.queue=bkSize(o.px);
+    o.queue=bkQueue(o.side,o.px);
   }
   if(o.type==='STP'&&(o.side>0?D.last>=o.px:D.last<=o.px)){fillOrder(o,o.qty,mkt(o.side),sim.t); return o}
   brkChanged(); return o;
@@ -1473,7 +1545,7 @@ function priceOrder(side,px){return placeOrder({side,type:side>0?(px<bestAsk()?'
 function modifyOrder(id,px){
   if(LV.mode==='qt'){liveModify(id,px); return}
   const o=BRK.orders.find(x=>x.id===id); if(!o||o.px===px) return; o.px=px;
-  if(o.type==='LMT'){if(o.side>0?px>=bestAsk():px<=bestBid()){fillOrder(o,o.qty-o.filled,o.side>0?bestAsk():bestBid(),sim.t); return} o.queue=bkSize(px)}
+  if(o.type==='LMT'){if(o.side>0?px>=bestAsk():px<=bestBid()){fillOrder(o,o.qty-o.filled,o.side>0?bestAsk():bestBid(),sim.t); return} o.queue=bkQueue(o.side,px)}
   if(o.type==='STP'&&(o.side>0?D.last>=px:D.last<=px)){fillOrder(o,o.qty-o.filled,o.side>0?bestAsk()+ACC.slip:bestBid()-ACC.slip,sim.t); return}
   brkChanged();
 }
@@ -2063,7 +2135,8 @@ function openSession(i){
   RS=daySeed(i);
   if(D.days.length&&!FEED.real&&!CRYPTO) sim.p+=gauss()*45*VOL;        // overnight gap (crypto never closes)
   sim.lag=sim.p; sim.reg=null; sim.t=i*DAY+OPEN; startDay(i);
-  if(BK.on){bkInit(sim.p); BK.lastSnap=-1e9; D.last=BK.bid}   // before the first print, 'last' is the opening bid, not yesterday's close
+  if(BK.on){bkInit(sim.p); BK.step=0; BK.lastSnap=-1e9; D.last=BK.bid}
+  BK.tb=BK.ta=NaN;   // before the first print, 'last' is the opening bid, not yesterday's close
 }
 function rollDay(){
   if(BRK.on) BRK.dayBal=ACC.balance;
@@ -2075,22 +2148,43 @@ function rollDay(){
    A feed writes the market into the store through addTrade (addVol for one-second history).
    history(i) builds a whole session at once, open(i) starts a session that step(h) then plays, h seconds of market time per call.
    Simulator: generated sessions. Imported ticks (CSV / JSON): real prints, played back in time order; the order book is
-   synthesised around them. WebSocket: a live connection that pushes trades, quotes and book levels (see makeWsFeed). */
+   synthesised around them. Quantower: real prints and only the real book (live, or recorded by PotikBridge), never a made-up one. WebSocket: a live connection that pushes trades, quotes and book levels (see makeWsFeed). */
 const SimFeed={kind:'sim',real:false,name:'Simulator',
   history(i){openSession(i); const e=i*DAY+CLOSE; while(sim.t<e-1e-9) coarseStep(e)},
   open(i){BK.on=true; openSession(i)},
   step(h){if(RP.on&&sim.t>=sesEnd()-1e-6) return false; simStep(h); return !RP.on||sim.t<sesEnd()-1e-6}};
+/* 16.12: a replay position is (prints played, market time). run() plays prints and the 0.1 s beats of the simulated book strictly in time order,
+   so playing, stepping and jumping to the same position always give the same state; nothing drifts (the old clock added 0.1 thousands of times). */
 function makeTickFeed(ds){
-  return {kind:'csv',real:true,name:ds.meta.name,pos:0,end:0,
-    history(i){const a=ds.dayA[i], b=ds.dayA[i+1], o=RP.poff; if(a<b) sim.p=ds.P[a]+o+.5; openSession(i); for(let k=a;k<b;k++) addTrade(ds.T[k],ds.S[k],ds.Z[k],ds.P[k]+o); sim.t=i*DAY+CLOSE},
-    open(i){const a=ds.dayA[i], o=RP.poff; if(a<ds.dayA[i+1]) sim.p=ds.P[a]+o+.5; BK.on=true; openSession(i); this.pos=a; this.end=ds.dayA[i+1]},
+  const T=ds.T, P=ds.P, Z=ds.Z, S=ds.S;
+  return {kind:'csv',real:true,name:ds.meta.name,T,P,pos:0,end:0,s0:0,g:0,
+    history(i){const a=ds.dayA[i], b=ds.dayA[i+1], o=RP.poff; if(a<b) sim.p=P[a]+o+.5; openSession(i); for(let k=a;k<b;k++) addTrade(T[k],S[k],Z[k],P[k]+o); sim.t=i*DAY+CLOSE},
+    open(i){const a=ds.dayA[i], o=RP.poff; if(a<ds.dayA[i+1]) sim.p=P[a]+o+.5; BK.on=true; if(this.qtReplay){BK.real=BK.tch=true; bkClear()} openSession(i);
+      if(this.qtReplay){BK.on=false; BK.tb=BK.bid; BK.ta=BK.bid+1; BK.pt=sim.t; BR.cur=null}   // no simulated book: the recorded one or none (brSync)
+      this.pos=this.s0=a; this.end=ds.dayA[i+1]; this.g=0},
+    // first print of the session at or after time x
+    lb(x){let a=this.s0, b=this.end; while(a<b){const m=(a+b)>>1; if(T[m]<x)a=m+1; else b=m} return a},
+    book(){const o=RP.poff, p=D.day.v?D.last-(D.lastSide>0?1:0):this.s0<this.end?P[this.s0]+o:Math.floor(sim.p); RS=(daySeed(D.day.i)^Math.imul(Math.round(RP.bk0-D.day.t0)+1,2654435761))|0; BK.on=true; bkInit(p+.5); BK.step=0; BK.lastSnap=-1e9},
+    run(pos,t){
+      const o=RP.poff, t10=D.day.t0*10; pos=Math.min(pos,this.end);
+      const sb=!this.qtReplay; if(sb&&!BK.on&&sim.t>=RP.bk0) this.book();
+      for(;;){
+        const g=(t10+this.g+1)/10;
+        while(this.pos<pos&&T[this.pos]<g){const k=this.pos++; sim.t=Math.max(sim.t,T[k]); addTrade(T[k],S[k],Z[k],P[k]+o)}
+        if(g>t||(this.pos<this.end&&T[this.pos]<g)) break;
+        this.g++; sim.t=g;
+        if(BK.on) bkStep(.1); else if(sb&&g>=RP.bk0) this.book();
+        if(this.g%600===0) cpAt(this.g/600);
+      }
+      if(t>sim.t) sim.t=t;
+      if(!sb) brHeat();
+    },
     step(h){
       const end=sesEnd(); if(sim.t>=end-1e-6) return false;
-      const t1=sim.t+h, o=RP.poff;
-      while(this.pos<this.end&&ds.T[this.pos]<t1){const k=this.pos++; addTrade(ds.T[k],ds.S[k],ds.Z[k],ds.P[k]+o)}
-      sim.t=t1; if(BK.on) bkStep(h); return sim.t<end-1e-6;
+      const t1=Math.min(end,Math.round((sim.t+h)*1000)/1000); let p=this.pos; while(p<this.end&&T[p]<t1) p++;
+      this.run(p,t1); return sim.t<end-1e-6;
     },
-    save(){return this.pos}, load(v){this.pos=v}};
+    save(){return {pos:this.pos,g:this.g}}, load(v){this.pos=v.pos; this.g=v.g}};
 }
 let FEED=DS?makeTickFeed(DS):WSF||(BNL?makeBncFeed(BNL,INS):SimFeed);
 // 15.12 (user: «як на TV — відмотати графік і програвати, ціна й ордери як у реальному часі»): a replay of the real Quantower prints —
@@ -2105,6 +2199,69 @@ function qtReplayFeed(F){
   const f=makeTickFeed({meta:{name:'Quantower'},dayA:Int32Array.from(dayA),T,P,Z,S});
   f.qtReplay=true; f.name='Quantower · replay'; return f;
 }
+/* ---------- the recorded order book in a Quantower replay (16.12) ----------
+   PotikBridge records the real book to the disk (up to 4 times a second). Entering a replay asks it for that session on a connection of
+   its own; the parts come while you already replay. brSync() puts into BK the book as it stood at sim.t: the newest record not later than
+   sim.t and at most 5 s old, so it is right after a step, a step back or a jump. No record → the book stays empty («немає запису стакана»)
+   and the best bid / ask are the last real prints. An older bridge does not know the request: after 4 s without an answer there is no record. */
+const BR={id:0,ws:null,st:'',blk:[],cur:null,h0:0,h1:0,OLD:5};
+const brNote=()=>BR.st==='ask'&&RP.on?(LANG==='uk'?'завантажую запис стакана…':'loading the order book record…'):(LANG==='uk'?'немає запису стакана':'no order book record');
+function brStop(){BR.id++; if(BR.ws){const w=BR.ws; BR.ws=null; w.onopen=w.onmessage=w.onerror=w.onclose=null; try{w.close()}catch(e){}}}
+function brLoad(i){
+  brStop(); const id=BR.id; BR.blk=[]; BR.cur=null; BR.st='ask'; BR.h0=BR.h1=HM.n;
+  const d0=i*DAY, dn=Math.round(CAL[i].getTime()/864e5), from=Math.floor(absMs(d0+OPEN))-6000, to=Math.min(Math.ceil(absMs(d0+CLOSE)),Date.now()+60000);
+  let tm=0; const end=st=>{if(id!==BR.id) return; clearTimeout(tm); brStop(); BR.st=st; allDirty()}, arm=ms=>{clearTimeout(tm); tm=setTimeout(()=>end(BR.blk.length?'ok':'none'),ms)};
+  try{
+    const w=BR.ws=new WebSocket((RP.liveFeed&&RP.liveFeed.url)||QT_URL()); arm(4000);
+    w.onopen=()=>{try{w.send(JSON.stringify({type:'book_range',rid:'b'+id,symbol:DCFG.sym,from,to}))}catch(e){end('none')}};
+    w.onerror=w.onclose=()=>end(BR.blk.length?'ok':'none');
+    w.onmessage=e=>{
+      if(id!==BR.id) return; let m; try{m=JSON.parse(e.data)}catch(_){return} if(!m||m.rid!=='b'+id) return; arm(15000);
+      if(m.type==='book_begin'){if(!m.rec||Math.abs(m.tick-TICK)>1e-9) end('none')}
+      else if(m.type==='book_part'){for(const b of m.blocks||[]) brAdd(b,d0,dn); BR.cur=null; brHeat(); allDirty()}
+      else if(m.type==='book_end') end(BR.blk.length?'ok':'none');
+    };
+  }catch(e){end('none')}
+}
+// one block: [t0 ms, base price, [dt, n, key, size, …]]; every block starts from an empty book
+function brAdd(b,d0,dn){
+  const sh=exSec(b[0])+TOFF-dn*DAY, X=b[2], t=[], o=[]; let ms=0;
+  for(let k=0;k<X.length;k+=2+2*X[k+1]){ms+=X[k]; t.push(d0+sh+ms/1000); o.push(k+1)}
+  if(!t.length||(BR.blk.length&&t[0]<BR.blk[BR.blk.length-1].t[0])) return;
+  const B={base:b[1],X,t:Float64Array.from(t),o:Int32Array.from(o)}; BR.blk.push(B);
+  // the heatmap: one picture a second, behind what was there when the replay began
+  const was=HM.n; HM.n=BR.h1; let lt=BR.h1>BR.h0?HM.t[BR.h1-1]:-1e9; const M=new Map();
+  for(let j=0;j<t.length;j++){brDec(B,j,j-1,M); if(t[j]-lt<1) continue; const q=brTop(B,M); if(!q) continue; lt=t[j]; HM.put(t[j],q.bid,M,B.base)}
+  BR.h1=HM.n; HM.n=was;
+}
+function brDec(B,j,from,M){for(let i=from+1;i<=j;i++){const X=B.X; let k=B.o[i], n=X[k++]; for(;n>0;n--,k+=2){if(X[k+1]) M.set(X[k],X[k+1]); else M.delete(X[k])}} return M}
+function brTop(B,M){let b=-Infinity,a=Infinity,lo=Infinity,hi=-Infinity; for(const k of M.keys()){const p=k>>1; if(k&1){if(p<a)a=p; if(p>hi)hi=p} else{if(p>b)b=p; if(p<lo)lo=p}}
+  return isFinite(b)&&isFinite(a)?{bid:B.base+b,ask:B.base+a,lo:B.base+lo,hi:B.base+hi}:null}
+// the record valid at time t → [block, index] or null
+function brAt(t){
+  const L=BR.blk; let a=0,b=L.length; while(a<b){const m=(a+b)>>1; if(L[m].t[0]<=t+1e-6)a=m+1; else b=m} if(!a) return null;
+  const B=L[a-1], T=B.t; let x=0,y=T.length; while(x<y){const m=(x+y)>>1; if(T[m]<=t+1e-6)x=m+1; else y=m}
+  return t-T[x-1]>BR.OLD?null:[B,x-1];
+}
+function brSync(){
+  if(!BK.tch) return; const o=RP.poff, r=RP.on&&BR.blk.length?brAt(sim.t):null, c=BR.cur;
+  if(r){
+    if(c&&c.B===r[0]&&c.j===r[1]) return;
+    const M=c&&c.B===r[0]&&c.j<r[1]?brDec(r[0],r[1],c.j,c.M):brDec(r[0],r[1],-1,new Map()), q=brTop(r[0],M); BR.cur={B:r[0],j:r[1],M};
+    if(q){BK.bs.fill(0); BK.bid=q.bid+o; BK.ask=q.ask+o; BK.lo=q.lo+o; BK.hi=q.hi+o; BK.base=BK.bid-BKN/2; BK.rec=true;
+      for(const [k,z] of M){const i=bkI(r[0].base+(k>>1)+o); if(i>=0&&i<BKN) BK.bs[i]=z} return}
+  }
+  if(BK.rec){BK.bs.fill(0); BK.rec=false} BR.cur=null;
+  if(BK.tb===BK.tb){BK.bid=BK.tb; BK.ask=BK.ta}
+}
+// Bid Δ / Ask Δ in a replay: how the recorded size changed since the price last changed (only where both sizes are known)
+function brChg(){
+  BK.chg.fill(0); if(!BK.rec||!BR.cur) return; const p=brAt(BK.pt); if(!p) return; const M=brDec(p[0],p[1],-1,new Map()), q=brTop(p[0],M); if(!q) return;
+  const o=RP.poff, was=new Map(); for(const [k,z] of M) was.set(p[0].base+(k>>1)+o,z);
+  for(let px=Math.max(q.lo+o,BK.lo),e=Math.min(q.hi+o,BK.hi);px<=e;px++){const i=bkI(px); if(i>=0&&i<BKN) BK.chg[i]=BK.bs[i]-(was.get(px)||0)}
+}
+// the recorded heatmap up to sim.t
+function brHeat(){if(BR.blk.length&&RP.on){HM.n=BR.h1; HM.n=Math.max(BR.h0,HM.lower(sim.t+1e-6))}}
 // rebuilding never trades, alerts or pauses: the broker is switched off meanwhile
 function quiet(fn){const b=BRK.on; BRK.on=false; RP.seeking=true; try{fn()}finally{BRK.on=b; RP.seeking=false}}
 // play the open session up to T: trade by trade with the book running; a 24-hour crypto day runs its early hours in one-second steps
@@ -2112,7 +2269,9 @@ function fastForward(T){
   const F=T-5400; if(CRYPTO&&F>sim.t+60){const b=BK.on; BK.on=false; while(sim.t<F-1e-9) coarseStep(F); BK.on=b; if(b){bkInit(sim.p); BK.lastSnap=-1e9}}
   while(sim.t<T-1e-6) simStep(.1);
 }
-function buildDays(from,to){for(let i=from;i<to;i++){D.tkOn=i>=to-3; BK.on=false; FEED.history(i)}}   // tick bars for the last 3 sessions
+function buildDays(from,to){for(let i=from;i<to;i++){D.tkOn=i>=to-3; BK.on=false; BK.rec=false; FEED.history(i); D.day.hist=true; D.day.tk=D.tkOn}}   // tick bars for the last 3 sessions
+// 16.12: sessions before i that are already built from the same history stay; → the first one that has to be built (again)
+function keepFrom(i){let f=i; for(let j=i-1;j>=0;j--){const d=D.days[j]; if(!d||!d.hist||(j>=i-3&&!d.tk)) f=j} return f}
 
 /* ---------- rebuilding: drop sessions, checkpoints inside the replayed session ---------- */
 let EPOCH=0;
@@ -2123,6 +2282,16 @@ function clearDerived(){
   if(!READY) return;   // the caches below are declared further down and still empty while the page starts
   for(const k in cache) delete cache[k]; pcache.clear(); DEVC.clear(); TPOC.clear(); domVAc=null;
 }
+/* 16.12: after going back in time everything cached for finished bars is still right, so only the tail is dropped
+   (it used to be thrown away whole: every footprint, every 5m / 1000V / Renko bar of all days was computed again on each step back) */
+function rewindDerived(){
+  EPOCH++; if(!READY) return;
+  for(const d of D.days) d._nk=undefined; if(D.day) D.day._tp=D.day._lv=undefined;
+  for(const bt in cache){const c=cache[bt], sp=btSpec(bt);
+    if(sp.src==='tr'){if(!trRewind(c,sp.k)) delete cache[bt]; continue}
+    const n=(sp.src==='tk'?D.tk:D.m1).length; let j=c.st.length; while(j>0&&c.st[j-1]>=n) j--; c.st.length=c.arr.length=j; c.d0=undefined}
+  DEVC.clear(); domVAc=null;
+}
 const cutBars=(arr,T)=>{let a=0,b=arr.length; while(a<b){const m=(a+b)>>1; if(arr[m].t0<T)a=m+1; else b=m} arr.length=a};
 // remove session i and everything after it; the simulator goes back to its state at that session's open
 function truncateTo(i){
@@ -2131,28 +2300,31 @@ function truncateTo(i){
   D.days.length=Math.min(D.days.length,i); D.day=D.days[D.days.length-1]||null;
   BIG.n=BIG.lower(T); BAG.n=BAG.lower(T); AG[0]=AG[1]=null; sim.meta=[]; HM.n=HM.lower(T); TR.n=TR.lower(T); TP.n=TP.lo=0; AT.clear(); LT=null; BK.on=false; BK.walls.length=0;
   const st=DAYSTATE[i]; if(st){sim.p=st.p; sim.lag=st.lag; sim.act=st.act; sim.wander=st.wander; sim.anchor=st.anchor; D.last=st.last; D.lastSide=st.lastSide}
-  sim.t=T; sim.reg=null; clearDerived();
+  sim.t=T; sim.reg=null; if(i>0) rewindDerived(); else clearDerived();
 }
 function cloneBar(c){const o={...c,lv:new Map()}; for(const [p,x] of c.lv) o.lv.set(p,x.slice()); o._fa=o._fl=o._pw=undefined; return o}
 // a checkpoint is small: append-only stores are cut back by length, the two open bars are copied,
 // the session profile is rebuilt from its 1-minute bars, the book is kept 300 ticks either side of the bid
 function cpSave(){
   const bi=BK.bid-BK.base, i0=clamp(bi-300,0,BKN), i1=clamp(bi+300,0,BKN), d=D.day, mL=D.m1[D.m1.length-1], tL=D.tk[D.tk.length-1];
-  RP.cps.push({t:sim.t,rs:RS,sim:{...sim,reg:sim.reg&&{...sim.reg},meta:sim.meta.map(x=>x.slice())},bag:BAG.n,ag:AG.map(a=>a&&{...a}),m1n:D.m1.length,m1:mL&&cloneBar(mL),tkn:D.tk.length,tk:tL&&cloneBar(tL),
-    big:BIG.n,hm:HM.n,tr:TR.n,tp:TP.n,at:[...AT].map(([k,v])=>[k,v.slice()]),lt:LT&&{...LT},last:D.last,lastSide:D.lastSide,
+  const cp={t:sim.t,rs:RS,sim:{...sim,reg:sim.reg&&{...sim.reg},meta:sim.meta.map(x=>x.slice())},bag:BAG.n,ag:AG.map(a=>a&&{...a}),m1n:D.m1.length,m1:mL&&cloneBar(mL),tkn:D.tk.length,tk:tL&&cloneBar(tL),
+    big:BIG.n,hm:HM.n,tr:TR.n,tp:TP.n,at:atPack(),lt:LT&&{...LT},last:D.last,lastSide:D.lastSide,
     day:{pv:d.pv,pv2:d.pv2,v:d.v,cvd:d.cvd,open:d.open,hi:d.hi,lo:d.lo},
-    bk:{on:BK.on,base:BK.base,bid:BK.bid,step:BK.step,lastSnap:BK.lastSnap,i0,bs:BK.bs.slice(i0,i1),ws:BK.ws.slice(i0,i1),chg:BK.chg.slice(i0,i1),walls:BK.walls.map(w=>({...w}))},
-    feed:FEED.save?FEED.save():null});
-  RP.cpMax=sim.t;
+    bk:{tb:BK.tb,ta:BK.ta,pt:BK.pt,on:BK.on,base:BK.base,bid:BK.bid,step:BK.step,lastSnap:BK.lastSnap,i0,bs:BK.bs.slice(i0,i1),ws:BK.ws.slice(i0,i1),chg:BK.chg.slice(i0,i1),walls:BK.walls.map(w=>({...w}))},
+    feed:FEED.save?FEED.save():null};
+  let k=RP.cps.length; while(k>0&&RP.cps[k-1].t>sim.t) k--; RP.cps.splice(k,0,cp); if(sim.t>RP.cpMax) RP.cpMax=sim.t;
 }
+// tick feeds: a checkpoint at minute m of the session; far before the start of the replay only every 10th (a step back there adds the missing ones)
+function cpAt(m){if(!RP.on||RP.cpk.has(m)||(sim.t<RP.cpFrom&&m%10)) return; RP.cpk.add(m); cpSave()}
+const atPack=()=>{const a=new Float64Array(AT.size*5); let i=0; for(const [k,v] of AT){a[i]=k; a[i+1]=v[0]; a[i+2]=v[1]; a[i+3]=v[2]; a[i+4]=v[3]; i+=5} return a};
 function cpRestore(cp){
   D.m1.length=cp.m1n; if(cp.m1) D.m1[cp.m1n-1]=cloneBar(cp.m1);
   D.tk.length=cp.tkn; if(cp.tk) D.tk[cp.tkn-1]=cloneBar(cp.tk);
   BIG.n=cp.big; BAG.n=cp.bag; AG[0]=cp.ag[0]&&{...cp.ag[0]}; AG[1]=cp.ag[1]&&{...cp.ag[1]}; HM.n=cp.hm; TR.n=cp.tr;
   TP.lo=Math.max(TP.lo,TP.n-TP.cap); TP.n=cp.tp; if(TP.lo>TP.n) TP.lo=TP.n;   // ring slots overwritten since then are not shown
-  AT.clear(); for(const [k,v] of cp.at) AT.set(k,v.slice()); LT=cp.lt&&{...cp.lt};
+  AT.clear(); for(let i=0,a=cp.at;i<a.length;i+=5) AT.set(a[i],[a[i+1],a[i+2],a[i+3],a[i+4]]); LT=cp.lt&&{...cp.lt};
   Object.assign(sim,cp.sim,{reg:cp.sim.reg&&{...cp.sim.reg},meta:cp.sim.meta.map(x=>x.slice())}); RS=cp.rs; D.last=cp.last; D.lastSide=cp.lastSide;
-  const b=cp.bk; BK.on=b.on; BK.base=b.base; BK.bid=b.bid; BK.step=b.step; BK.lastSnap=b.lastSnap;
+  const b=cp.bk; BR.cur=null; BK.rec=false; BK.tb=b.tb; BK.ta=b.ta; BK.pt=b.pt; BK.on=b.on; BK.base=b.base; BK.bid=b.bid; BK.step=b.step; BK.lastSnap=b.lastSnap;
   BK.bs.fill(0); BK.ws.fill(0); BK.chg.fill(0); BK.bs.set(b.bs,b.i0); BK.ws.set(b.ws,b.i0); BK.chg.set(b.chg,b.i0); BK.walls=b.walls.map(w=>({...w}));
   const d=D.day; Object.assign(d,cp.day); d.prof=new Map(); d.mlo.fill(MNONE); d.mhi.fill(-MNONE);
   let j=D.m1.length; while(j>0&&D.m1[j-1].t0>=d.t0) j--;
@@ -2160,32 +2332,55 @@ function cpRestore(cp){
     if(c.l<d.mlo[mi]) d.mlo[mi]=c.l; if(c.h>d.mhi[mi]) d.mhi[mi]=c.h;
     for(const [p,x] of c.lv){let y=d.prof.get(p); if(!y){y=[0,0]; d.prof.set(p,y)} y[0]+=x[0]; y[1]+=x[1]}}
   if(FEED.load) FEED.load(cp.feed);
-  clearDerived();
+  rewindDerived();
 }
 // one 0.1 s step of the replayed session (a checkpoint every minute of market time)
-function replayStep(){const ok=FEED.step(.1); if(sim.t>=RP.cpMax+60) cpSave(); return ok}
+function replayStep(){const ok=FEED.step(.1); if(!FEED.run&&sim.t>=RP.cpMax+60) cpSave(); return ok}   // tick feeds save their own (cpAt)
 function stepOnce(){return RP.on?replayStep():FEED.step(.1)}
+/* 16.12: go to a position of a tick replay (pos prints played, market time t): back = nearest checkpoint, then forward; the caller redraws.
+   The simulated book of an imported file runs from one hour before the start; going back beyond that starts it again one hour before
+   the new place. A Quantower replay has no simulated book (see brSync). */
+const bk0For=t=>Math.max(D.day.t0,Math.floor((t-3600)/60)*60);
+function rpGo(pos,t){
+  if(pos<FEED.pos||t<sim.t-1e-9){
+    closeOut();
+    quiet(()=>{
+      if(t<RP.bk0&&RP.bk0>D.day.t0){RP.bk0=bk0For(t); RP.cps=RP.cps.filter((c,i)=>!i||c.t<=RP.bk0); RP.cpk=new Set(RP.cps.map(c=>Math.round((c.t-D.day.t0)/60)))}
+      let cp=RP.cps[0]; for(const c of RP.cps){if(c.t<=t+1e-9&&c.feed.pos<=pos) cp=c; else break}
+      cpRestore(cp); RP.ended=false; RP.reported=false; FEED.run(pos,t);
+    });
+  }else{RP.seeking=true; try{FEED.run(pos,t)}finally{RP.seeking=false}}
+}
+const rpMark=()=>{RP.id=Date.now().toString(36); RP.j0=JOURNAL.length; BRK.dayBal=ACC.balance; alPrev=D.last; alBars=D.m1.length};
 // build the world for a replay of session i, positioned at startS (seconds of the session's day) — synchronous
-function replayBuild(i,startS){
+// ev {bt, k}: stand at the end of the k-th bar of that session on a tick / volume / range / delta chart
+function replayBuild(i,startS,ev){
+  brStop(); BR.blk=[]; BR.cur=null; BR.st='';
   quiet(()=>{
-    const from=Math.max(0,RP.poffChanged?0:Math.min(i-3,RP.on?RP.day:Infinity)); RP.poffChanged=false;
+    const from=RP.poffChanged?0:keepFrom(i); RP.poffChanged=false;
     truncateTo(from); buildDays(from,i);
-    RP.on=true; RP.day=i; RP.cps=[]; RP.cpMax=-1e9; RP.ended=false; RP.reported=false; RP.hit=null;
-    D.tkOn=true; FEED.open(i); TP.n=TP.lo=0; AT.clear(); LT=null; cpSave();
-    RP.start=i*DAY+clamp(startS,OPEN,CLOSE-60);
-    while(sim.t<RP.start-.05&&replayStep());
+    RP.on=true; RP.day=i; RP.cps=[]; RP.cpk=new Set([0]); RP.cpMax=-1e9; RP.ended=false; RP.reported=false; RP.hit=null; RP.bk0=-1e9;
+    D.tkOn=true; FEED.open(i); TP.n=TP.lo=0; AT.clear(); LT=null;
+    RP.start=i*DAY+clamp(startS,OPEN,CLOSE);
+    if(FEED.run){
+      RP.bk0=FEED.qtReplay?D.day.t0:bk0For(RP.start); RP.cpFrom=RP.start-900; if(RP.bk0>D.day.t0) BK.on=false;
+      cpSave(); FEED.run(FEED.lb(RP.start),RP.start); if(ev) rpToBar(ev); RP.cpFrom=-1e9; RP.start=sim.t; RP.sp=FEED.pos;
+    }else{cpSave(); while(sim.t<RP.start-.05&&replayStep());}
   });
-  RP.id=Date.now().toString(36); RP.j0=JOURNAL.length; BRK.dayBal=ACC.balance; alPrev=D.last; alBars=D.m1.length;
+  rpMark(); if(FEED.qtReplay) brLoad(i);
 }
 // 15.12: leave a Quantower replay — rebuild from the history, add the live prints kept so far, then the ones queued meanwhile
 function qtReplayExit(){
-  const L=RP.live.day, F=RP.liveFeed;
+  const L=RP.live.day, F=RP.liveFeed; brStop(); BR.blk=[]; BR.cur=null; BR.st=''; BR.h0=BR.h1=0;
   quiet(()=>{
-    const from=Math.max(0,Math.min(RP.day,L)-3);
-    truncateTo(from); RP.on=false; RP.blind=false; RP.cps=[]; RP.day=-1; FEED=F;
-    buildDays(from,L); D.tkOn=true; FEED.open(L);
-    const B=F.LB; for(let k=0;k<B.T.length;k++){if(B.T[k]<sim.t-1e-6&&B.T[k]<L*DAY) continue; addTrade(B.T[k],B.S[k],B.Z[k],B.P[k]); sim.t=Math.max(sim.t,B.T[k])}
+    const from=RP.poff?0:keepFrom(L); RP.poff=0;   // blind training shifted every price: all of it is built again
+    truncateTo(from); buildDays(from,L);   // still from the replay feed: it has the live prints of a session that has ended since the page opened
+    RP.on=false; RP.blind=false; RP.cps=[]; RP.day=-1; FEED=F;
+    D.tkOn=true; FEED.open(L);
+    const B=F.LB; for(let k=0;k<B.T.length;k++){if(B.T[k]<L*DAY) continue; addTrade(B.T[k],B.S[k],B.Z[k],B.P[k]); sim.t=Math.max(sim.t,B.T[k])}
     if(B.T.length){F.lastPx=B.P[B.T.length-1]; F.lastSd=B.S[B.T.length-1]}
+    // the real order book recorded while the page was open comes back to the heatmap
+    const h=RP.hm; RP.hm=null; if(h&&h.n<=HM.cap){HM.n=h.n; HM.t.set(h.t); HM.bid.set(h.bid); HM.sz.set(h.sz)}
   });
   F.wall=performance.now(); FEED.drain();
   const was=RP.wasQt; RP.live=null; RP.liveFeed=null; RP.wasQt=false; BRK.dayBal=ACC.balance; alPrev=D.last; alBars=D.m1.length;
@@ -2195,7 +2390,7 @@ function qtReplayExit(){
 function replayExitBuild(){
   const L=RP.live.day, T=RP.live.t;
   quiet(()=>{
-    const from=Math.max(0,Math.min(RP.day,L)-3);
+    const from=keepFrom(L);
     truncateTo(from); RP.on=false; RP.blind=false; RP.cps=[]; RP.day=-1;
     buildDays(from,L); D.tkOn=true; FEED.open(L); fastForward(T);
   });
@@ -2276,8 +2471,18 @@ function bars(bt){
     return dayOf(base[i].t0)*1e6+Math.floor((i-c.d0(i))/m)});
   const span=m*60; return groupBars(bt,base,i=>Math.floor(base[i].t0/span));
 }
-// session statistics (VWAP, σ, CVD) of an event bar come from the 1-minute bar at its last print
-function trStamp(b,t){let a=0,z=D.m1.length-1; if(z<0) return; while(a<z){const m=(a+z+1)>>1; if(D.m1[m].t0<=t)a=m; else z=m-1} const c=D.m1[a]; b.vwap=c.vwap; b.sd=c.sd; b.cvd=c.cvd}
+// session statistics (VWAP, σ, CVD) of an event bar are counted print by print, exactly at its last print
+// (16.12: they came from the 1-minute bar around it, so a bar computed later carried values from up to a minute after it)
+function trStamp(b,c){if(!(c.v>0)) return; const m=c.pv/c.v; b.vwap=BASEP+m; b.sd=Math.sqrt(Math.max(0,c.pv2/c.v-m*m)); b.cvd=c.cvd}
+// does a print (t, px) open a new bar after cur? (Renko bricks close on the print itself, see trBars)
+function trNew(cur,k,N,t,px){
+  if(!cur||dayOf(cur.t0)!==dayOf(t)) return true;
+  if(k==='T') return cur.n>=N;
+  if(k==='s') return t>=cur.t0+N;
+  if(k==='V') return cur.vol>=N;
+  if(k==='R') return Math.max(cur.h,px)-Math.min(cur.l,px)>N;
+  return k==='DT'&&Math.abs(cur.delta)>=N;
+}
 function trBar(t0,o){return {t0,o,h:o,l:o,c:o,vol:0,delta:0,dmin:0,dmax:0,lv:new Map(),vwap:o*TICK,sd:0,cvd:0,n:0,tl:t0}}
 function trAdd(b,t,px,bv,av,n){
   if(px>b.h)b.h=px; if(px<b.l)b.l=px; b.c=px; b.vol+=bv+av; b.delta+=av-bv; b.n+=n; b.tl=t;
@@ -2285,35 +2490,33 @@ function trAdd(b,t,px,bv,av,n){
   let a=b.lv.get(px); if(!a){a=[0,0,0]; b.lv.set(px,a)} a[0]+=bv; a[1]+=av; a[2]+=n;
 }
 function trBars(bt,sp){
-  const c=cache[bt]||(cache[bt]={arr:[],i:0,top:null,bot:null}), A=c.arr, N=sp.n, k=sp.k;
+  const c=cache[bt]||(cache[bt]={arr:[],st:[],i:0,top:null,bot:null,d:-1,pv:0,pv2:0,v:0,cvd:0}), A=c.arr, N=sp.n, k=sp.k;
   let cur=A[A.length-1]||null;
-  const close=b=>{if(b){trStamp(b,b.tl); pack(b)}};
+  const close=b=>{if(b){trStamp(b,c); pack(b)}};
+  // st: where every bar starts in the print record and the running totals there (trRewind cuts back to it)
+  const open=(i,t0,o)=>{c.st.push({i,t0,o,top:c.top,bot:c.bot,d:c.d,pv:c.pv,pv2:c.pv2,v:c.v,cvd:c.cvd}); cur=trBar(t0,o); A.push(cur)};
   for(let i=c.i;i<TR.n;i++){
-    const t=TR.t[i], px=TR.px[i], bv=TR.bv[i], av=TR.av[i], n=TR.k[i];
-    if(k==='RK'){   // a brick closes when price moves N ticks beyond the last brick (2N to reverse)
-      if(c.top==null){c.top=c.bot=px; cur=trBar(t,px); A.push(cur)}
-      trAdd(cur,t,px,bv,av,n);
-      while(px>=c.top+N||px<=c.bot-N){
-        const up=px>=c.top+N, o=up?c.top:c.bot, cl=up?o+N:o-N;
-        cur.o=o; cur.c=cl; cur.h=Math.max(o,cl); cur.l=Math.min(o,cl); close(cur);
-        if(up){c.bot=c.top; c.top=cl} else{c.top=c.bot; c.bot=cl}
-        cur=trBar(t,cl); A.push(cur);
-      }
-      continue;
-    }
-    let nb=!cur||dayOf(cur.t0)!==dayOf(t);
-    if(!nb){
-      if(k==='T') nb=cur.n>=N;
-      else if(k==='s') nb=t>=cur.t0+N;
-      else if(k==='V') nb=cur.vol>=N;
-      else if(k==='R') nb=Math.max(cur.h,px)-Math.min(cur.l,px)>N;
-      else if(k==='DT') nb=Math.abs(cur.delta)>=N;
-    }
-    if(nb){close(cur); cur=trBar(k==='s'?Math.floor(t/N)*N:t,px); A.push(cur)}
+    const t=TR.t[i], px=TR.px[i], bv=TR.bv[i], av=TR.av[i], n=TR.k[i], sz=bv+av, rp=px*TICK-BASEP, d=dayOf(t);
+    if(k!=='RK'&&trNew(cur,k,N,t,px)){close(cur); cur=null}
+    if(d!==c.d){c.d=d; c.pv=c.pv2=c.v=c.cvd=0}
+    if(k==='RK'){if(c.top==null){c.top=c.bot=px; open(i,t,px)}} else if(!cur) open(i,k==='s'?Math.floor(t/N)*N:t,px);
+    c.pv+=rp*sz; c.pv2+=rp*rp*sz; c.v+=sz; c.cvd+=av-bv;
     trAdd(cur,t,px,bv,av,n);
+    if(k==='RK') while(px>=c.top+N||px<=c.bot-N){   // a brick closes when price moves N ticks beyond the last brick (2N to reverse)
+      const up=px>=c.top+N, o=up?c.top:c.bot, cl=up?o+N:o-N;
+      cur.o=o; cur.c=cl; cur.h=Math.max(o,cl); cur.l=Math.min(o,cl); close(cur);
+      if(up){c.bot=c.top; c.top=cl} else{c.top=c.bot; c.bot=cl}
+      open(i+1,t,cl);
+    }
   }
-  c.i=TR.n; if(cur) trStamp(cur,cur.tl);
+  c.i=TR.n; if(cur) trStamp(cur,c);
   return A;
+}
+// the print record was cut to TR.n: keep the bars before that, the last one is filled again from its first print
+function trRewind(c,k){
+  if(c.i<=TR.n) return true;
+  let j=c.st.length; while(j>0&&(k==='RK'?c.st[j-1].i>TR.n:c.st[j-1].i>=TR.n)) j--; if(!j) return false;
+  const s=c.st[j-1]; c.st.length=c.arr.length=j; c.arr[j-1]=trBar(s.t0,s.o); c.i=s.i; Object.assign(c,{top:s.top,bot:s.bot,d:s.d,pv:s.pv,pv2:s.pv2,v:s.v,cvd:s.cvd}); return true;
 }
 // incremental series: state is kept after the last finished bar, the live (last) bar is recomputed every call
 const SER=new WeakMap();
@@ -2452,7 +2655,7 @@ const IND=[
   {id:'stats',name:'Bar Statistics',group:'Order Flow',desc:'Rows of per-bar totals under the chart. Pick any rows: volume, average volume at price (AVAP), delta, cumulative delta, delta change, min/max intrabar delta, delta %, number of trades, bar duration.',
    def:{on:false,pos:'#1e90fc',neg:'#da3431',vol:'#8a8a8a',rVol:true,rAvap:false,rDelta:true,rCvd:false,rDchg:false,rDmin:false,rDmax:false,rDpct:true,rTrades:false,rDur:false},
    fields:[...SROWS.map(([k,,lab])=>[k,lab,'bool']),['pos','Positive color','color'],['neg','Negative color','color'],['vol','Volume rows color','color']]},
-  {id:'heat',name:'Liquidity Heatmap',group:'Order Flow',desc:'Resting limit orders from the simulated order book, drawn behind the bars: the brighter, the more size waits at that price. You can watch walls hold, get eaten or get pulled. The book is recorded once a second from today’s open.',
+  {id:'heat',name:'Liquidity Heatmap',group:'Order Flow',desc:'Resting limit orders from the order book, drawn behind the bars: the brighter, the more size waits at that price. You can watch walls hold, get eaten or get pulled. The book is recorded once a second from today’s open. With Quantower it is always the real book; in a replay it shows only what PotikBridge recorded.',
    def:{on:false,palette:'bookmap',bgFill:true,side:false,bidCol:'#e23cf0',askCol:'#8fb7ff',opacity:85,contrast:1,minSize:0,maxSize:0,extend:true},
    fields:[['palette','Palette','select',[['bookmap','Bookmap: navy → blue → grey → orange'],['potik','Потік: violet → magenta → white'],['classic','Classic: blue → yellow → red'],['mono','Monochrome']]],['side','Colour bids and asks separately','bool'],['bidCol','Bid colour (when separate)','color'],['askCol','Ask colour (when separate)','color'],
      ['opacity','Opacity %','range',10,100,1],['contrast','Contrast (higher shows smaller orders)','range',.4,3,.1],['minSize','Hide sizes below','num',0,500,1],['maxSize','Full brightness at size (0 = auto)','num',0,5000,10],['extend','Show the live book right of the last bar','bool'],['bgFill','Dark background where the book was recorded','bool']]},
@@ -2831,7 +3034,8 @@ function legendHead(ctx,S,c){
 // overlay layer of a chart: crosshair, axis tags, values of the bar under the cursor; redrawn on every mouse move without the chart
 function drawChartOverlay(P,ctx,w,h){
   ctx.clearRect(0,0,w,h); const V=P.V, g=V.g; if(!g||P.S.view!=='chart') return;
-  const {plotW,pH,timeTop,last,B,AX}=g, hv=V.hover, inPlot=hv&&hv.x<plotW&&hv.y<timeTop, showX=inPlot&&P.mode!=='pointer'&&!V._hk, hi=inPlot?g.barAt(hv.x):null;
+  if(RPK.on) drawPickLine(ctx,g,V.hover);
+  const {plotW,pH,timeTop,last,B,AX}=g, hv=V.hover, inPlot=hv&&hv.x<plotW&&hv.y<timeTop, showX=inPlot&&P.mode!=='pointer'&&!V._hk&&!RPK.on, hi=inPlot?g.barAt(hv.x):null;
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,plotW,timeTop); ctx.clip(); ctx.setLineDash([3,3]); ctx.lineWidth=1;
   if(showX){ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.beginPath(); ctx.moveTo(Math.round(hv.x)+.5,0); ctx.lineTo(Math.round(hv.x)+.5,timeTop); if(hv.y<pH){ctx.moveTo(0,Math.round(hv.y)+.5); ctx.lineTo(plotW,Math.round(hv.y)+.5)} ctx.stroke()}
   else if(G.cross&&G.cross.P!==P&&(G.globalX||(P.S.link&&G.cross.link===P.S.link))){const x=Math.round(g.xAt(G.cross.t))+.5, y=Math.round(g.yOf(G.cross.p))+.5;
@@ -2870,6 +3074,18 @@ function drawChartOverlay(P,ctx,w,h){
       ctx.fillStyle='rgba(20,15,26,.95)'; ctx.strokeStyle=buy?Q.buy:Q.sell; ctx.lineWidth=1; ctx.beginPath(); ctx.roundRect(bx+.5,by+.5,w,h,6); ctx.fill(); ctx.stroke();
       ctx.textAlign='left'; ctx.textBaseline='top'; lines.forEach((t,i)=>{ctx.fillStyle=i?C.text:'#fff'; ctx.fillText(t,bx+8,by+5+i*15)});
       ctx.beginPath(); ctx.arc(hit[0],hit[1],hit[2]+1.5,0,6.2832); ctx.stroke(); ctx.restore()}}
+}
+// 16.12: choosing the replay bar, like TradingView: a line through the bar under the mouse, its time on the axis, the bars after it dimmed
+function drawPickLine(ctx,g,hv){
+  if(!hv||hv.x>=g.plotW||hv.y>=g.timeTop) return;
+  const i=g.barAt(hv.x), c=g.B[i]; if(!c) return;
+  const x=Math.round(g.xOf(i))+.5, xr=Math.max(0,g.xOf(i)+g.bw/2);
+  ctx.save(); ctx.beginPath(); ctx.rect(0,0,g.plotW,g.timeTop); ctx.clip();
+  if(xr<g.plotW){ctx.fillStyle=hexA(g.bg,.65); ctx.fillRect(xr,0,g.plotW-xr,g.timeTop)}
+  ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,g.timeTop);
+  ctx.strokeStyle=g.bg; ctx.lineWidth=3; ctx.stroke(); ctx.strokeStyle=C.mag; ctx.lineWidth=1; ctx.stroke(); ctx.restore();   // a thin dark edge keeps the line readable over the candles
+  const tx=clamp(x,58,g.plotW-58); ctx.fillStyle=C.mag; ctx.fillRect(tx-58,g.timeTop+3,116,16); ctx.fillRect(x-.5,g.timeTop,1,3);
+  ctx.fillStyle='#fff'; ctx.font=`500 10.5px ${MONO}`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(dateLbl(c.t0)+' '+clock(c.t0,g.ev),tx,g.timeTop+11);
 }
 // small legend icons (12 px): eye, eye crossed out, gear, ×
 const LEG_BTN=54;
@@ -3263,7 +3479,7 @@ function drawChart(P,ctx,w,h){
     }
     if(pts.length>1) polyline(ctx,pts);
     ctx.font=`10px ${UI}`; ctx.fillStyle=C.muted; ctx.textAlign='left'; ctx.textBaseline='top';
-    ctx.fillText(`DOM Power · ${N} levels · ask up, bid down, line = bid − ask`+(vals.some(Boolean)?'':' · the book is recorded from today’s open'),6,powTop+5);
+    ctx.fillText(`DOM Power · ${N} levels · ask up, bid down, line = bid − ask`+(vals.some(Boolean)?'':BK.real?' · '+brNote():' · the book is recorded from today’s open'),6,powTop+5);
     ctx.restore();
     const lr=vals[vals.length-1]; if(lr){ctx.font=`500 10.5px ${MONO}`; tag(ctx,plotW,AX,mid-(lr.b-lr.a)*sc,powTop,powTop+powH,hexA(Q.lineCol,.2),'#fff',(lr.b-lr.a>0?'+':'')+fK(Math.round(lr.b-lr.a)))}
   }
@@ -3729,7 +3945,8 @@ function drawDom(P,ctx,x0,W,h,full){
   if(V.domC==null) V.domC=D.last;
   if(!V.domHold&&cfg.recenter==='auto'&&Math.abs(D.last-V.domC)>=Math.max(1,Math.min(cfg.recRows,mid-1))) V.domC=D.last;
   V.dg={x0,W,top,rh,nR,mid,cols,hd:HD,full:!!full};
-  const pxOf=r=>V.domC+mid-r, bid=BK.bid, ask=bid+1, day=D.day, va=domVA(day), prev=D.days.length>1?D.days[D.days.length-2].close:null;
+  const hasB=bkHas(); if(BK.tch&&cols.some(c=>c.id==='bdelta'||c.id==='adelta')) brChg();
+  const pxOf=r=>V.domC+mid-r, bid=BK.bid, ask=BK.real?BK.ask:bid+1, day=D.day, va=domVA(day), prev=D.days.length>1?D.days[D.days.length-2].close:null;
   let mxB=1,mxAt=1; const vmx={v:1,d:1}, full_orders=cols.some(c=>c.id==='orders');
   for(let r=0;r<nR;r++){const px=pxOf(r); mxB=Math.max(mxB,bkSize(px)); const x=AT.get(px); if(x) mxAt=Math.max(mxAt,x[0],x[1]); const q=day.prof.get(px); if(q){vmx.v=Math.max(vmx.v,q[0],q[1]); vmx.d=Math.max(vmx.d,Math.abs(q[1]-q[0]))}}
   if(cfg.histMax>0) mxB=+cfg.histMax;
@@ -3757,7 +3974,7 @@ function drawDom(P,ctx,x0,W,h,full){
           ctx.font=px===D.last?F10b:F10; ctx.fillStyle=px===D.last?'#fff':inRange?'#cfc6d9':C.muted; ctx.textAlign='right';
           ctx.fillText(cfg.fullPrice?fP(px):((px*TICK)%1000).toFixed(DEC),cx+cw-5,yc); ctx.font=F10; break}
         case 'bid': case 'ask':{
-          if(c.id==='bid'?!isBid:!isAsk) break;
+          if(!hasB||(c.id==='bid'?!isBid:!isAsk)) break;
           if(cfg.solid){const s=bkSize(px), col=c.id==='bid'?cfg.buyCol:cfg.sellCol, wall=s>=cfg.wallSize, near=Math.abs(px-(c.id==='bid'?bid:ask));
             ctx.fillStyle=hexA(col,wall?.95:near<1?.82:.62); ctx.fillRect(cx+1,y,cw-2,rh-1);
             if(cfg.hist&&s&&!wall){ctx.fillStyle='rgba(255,255,255,.1)'; const bw_=Math.min(1,s/mxB)*(cw-4); ctx.fillRect(c.id==='bid'?cx+cw-2-bw_:cx+2,y+2,bw_,rh-5)}
@@ -3769,7 +3986,7 @@ function drawDom(P,ctx,x0,W,h,full){
           if(s){ctx.font=wall?F10b:F10; ctx.fillStyle=wall?'#fff':C.text; ctx.textAlign='center'; ctx.fillText(fN(s),cx+cw/2,yc); ctx.font=F10}
           break}
         case 'bdelta': case 'adelta':{
-          if(c.id==='bdelta'?!isBid:!isAsk) break;
+          if(!hasB||(c.id==='bdelta'?!isBid:!isAsk)) break;
           const i=bkI(px); if(i<0||i>=BKN) break; const v=Math.round(BK.chg[i]); if(!v) break;
           ctx.fillStyle=v>0?C.lav:C.mag; ctx.textAlign='center'; ctx.fillText((v>0?'+':'')+v,cx+cw/2,yc); break}
         case 'abid': case 'aask':{
@@ -3823,6 +4040,9 @@ function drawDom(P,ctx,x0,W,h,full){
     ctx.fillStyle=C.pink; ctx.fillRect(x0,Math.round(rowY(day.hi)),W,1);                 // above the session high
     ctx.fillStyle=C.mag; ctx.fillRect(x0,Math.round(rowY(day.lo)+rh),W,1);               // below the session low
   }
+  if(!hasB&&cols.some(c=>c.id==='bid'||c.id==='ask'||c.id==='bdelta'||c.id==='adelta')){   // no real book for this time: say so instead of showing made-up sizes or zeros
+    ctx.font=`10px ${UI}`; ctx.textAlign='center'; ctx.textBaseline='middle'; const tx=brNote(), tw=Math.min(W-4,ctx.measureText(tx).width+12);
+    ctx.fillStyle=cfg.solid?'#0a080d':'#030205'; ctx.fillRect(x0+W/2-tw/2,top+2,tw,16); ctx.fillStyle=C.muted; ctx.fillText(tx,x0+W/2,top+10.5)}
   ctx.restore();
   // 19.11: scrolled away from the price → a button low on the right brings the ladder back (and it follows the price again)
   V.dg.back=null;
@@ -3834,8 +4054,9 @@ function drawDom(P,ctx,x0,W,h,full){
     const sp=tapeSpeed(10), d=sb-sa;
     ctx.save(); ctx.beginPath(); ctx.rect(x0,y0+1,W,FT-1); ctx.clip();
     ctx.font=`10px ${MONO}`; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillStyle=C.muted;
+    if(!hasB) ctx.fillText(brNote(),x0+6,y0+10); else{
     ctx.fillText(`Book 10 lvls  bid ${fK(sb)}  ask ${fK(sa)}  `,x0+6,y0+10);
-    ctx.fillStyle=d>=0?C.lav:C.mag; ctx.fillText(`Δ ${d>0?'+':''}${fK(d)}`,x0+6+ctx.measureText(`Book 10 lvls  bid ${fK(sb)}  ask ${fK(sa)}  `).width,y0+10);
+    ctx.fillStyle=d>=0?C.lav:C.mag; ctx.fillText(`Δ ${d>0?'+':''}${fK(d)}`,x0+6+ctx.measureText(`Book 10 lvls  bid ${fK(sb)}  ask ${fK(sa)}  `).width,y0+10)}
     ctx.fillStyle=C.muted; ctx.fillText(`Tape 10s  ${sp.n} trades  ${fK(sp.v)} ct  ${sp.buy}% buy`,x0+6,y0+25);
     ctx.restore();
   }
@@ -3921,7 +4142,8 @@ function heatLUTc(base,contrast,key){   // contrast curve folded into the lookup
   return heatLUTs[k]=L;
 }
 function drawHeat(ctx,Q,g,plotW,pH){
-  if(!HM.n) return;
+  const note=()=>{if(!BK.real) return; ctx.save(); ctx.font=`10px ${UI}`; ctx.fillStyle=C.muted; ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillText((LANG==='uk'?'Теплова карта · ':'Heatmap · ')+brNote(),6,pH-16); ctx.restore()};
+  if(!HM.n){note(); return}
   const W=Math.max(1,Math.round(plotW)), H=Math.max(1,Math.round(pH));
   if(!HEAT.cv){HEAT.cv=document.createElement('canvas'); HEAT.ctx=HEAT.cv.getContext('2d')}
   if(HEAT.w!==W||HEAT.h!==H){HEAT.cv.width=W; HEAT.cv.height=H; HEAT.w=W; HEAT.h=H; HEAT.img=HEAT.ctx.createImageData(W,H); HEAT.px=new Uint32Array(HEAT.img.data.buffer); HEAT.rowP=new Int32Array(H); HEAT.colS=new Int32Array(W)}
@@ -3930,14 +4152,14 @@ function drawHeat(ctx,Q,g,plotW,pH){
   let si=-1, any=false;
   for(let x=0;x<W;x++){
     let t=g.tAt(x+.5);
-    if(t>sim.t){if(!Q.extend){colS[x]=-1; continue} t=tN}
+    if(t>sim.t){if(!Q.extend||(BK.real&&sim.t-tN>BR.OLD)){colS[x]=-1; continue} t=tN}
     if(t<HM.t[0]){colS[x]=-1; continue}
     if(si<0) si=Math.max(0,HM.lower(t)-1);
     while(si+1<HM.n&&HM.t[si+1]<=t) si++;
     colS[x]=t-HM.t[si]>4?-1:si; if(colS[x]>=0) any=true;
   }
   px.fill(0);
-  if(!any){HEAT.ctx.putImageData(HEAT.img,0,0); return}
+  if(!any){HEAT.ctx.putImageData(HEAT.img,0,0); note(); return}
   let mx=+Q.maxSize;
   if(!(mx>0)){   // auto: a few times the average visible size, so walls saturate and normal depth stays dim
     let m=0,s=0,c=0;
@@ -6412,7 +6634,7 @@ function renderAcct(P,force){
       <p class="acnote">Account ${money(ACC.start)} · ${SYM} (${money(PPT)} per point, ${money(usdTick())} per tick) · commission ${money(ACC.commission)} per side · slippage ${ACC.slip} tick${ACC.slip===1?'':'s'}. Hotkeys: Shift B buy, Shift S sell, Shift F flatten, Shift R reverse, Shift X cancel all.</p>`;
   }else if(tab==='orders'){
     h=`<h4 class="acsub">Position</h4>${BRK.q?`<div class="acpos"><b class="${cls(up)}">${BRK.q>0?'Long':'Short'} ${Math.abs(BRK.q)} @ ${fP(BRK.avg)} · ${money(up)}</b><button type="button" class="btn2 sm" data-act="flat">Flatten</button><button type="button" class="btn2 sm" data-act="rev">Reverse</button></div>`:'<p class="acnote">Flat.</p>'}
-      <h4 class="acsub">Working orders</h4>${BRK.orders.length?`<table class="atbl"><tr><th>#</th><th>Side</th><th>Type</th><th>Role</th><th>Filled</th><th>Price</th><th>Queue</th><th></th></tr>${BRK.orders.map(o=>`<tr><td>${o.id}</td><td class="${o.side>0?'up':'dn'}">${sideTxt(o.side)}</td><td>${o.type}</td><td>${{entry:'Entry',exit:'Exit',tp:'Target',sl:'Stop'}[o.role]}</td><td>${o.filled}/${o.qty}</td><td>${fP(o.px)}</td><td>${o.type==='LMT'?Math.max(0,Math.round(o.queue)):'–'}</td><td><button type="button" class="btn2 sm" data-act="cancel" data-id="${o.id}">Cancel</button></td></tr>`).join('')}</table><button type="button" class="btn2 sm" data-act="cxl">Cancel all</button>`:'<p class="acnote">No working orders. Click Bid or Ask in a DOM, use the chart menu (Trade) or the order-entry bar.</p>'}
+      <h4 class="acsub">Working orders</h4>${BRK.orders.length?`<table class="atbl"><tr><th>#</th><th>Side</th><th>Type</th><th>Role</th><th>Filled</th><th>Price</th><th>Queue</th><th></th></tr>${BRK.orders.map(o=>`<tr><td>${o.id}</td><td class="${o.side>0?'up':'dn'}">${sideTxt(o.side)}</td><td>${o.type}</td><td>${{entry:'Entry',exit:'Exit',tp:'Target',sl:'Stop'}[o.role]}</td><td>${o.filled}/${o.qty}</td><td>${fP(o.px)}</td><td>${o.type==='LMT'&&o.queue<1e9?Math.max(0,Math.round(o.queue)):'–'}</td><td><button type="button" class="btn2 sm" data-act="cancel" data-id="${o.id}">Cancel</button></td></tr>`).join('')}</table><button type="button" class="btn2 sm" data-act="cxl">Cancel all</button>`:'<p class="acnote">No working orders. Click Bid or Ask in a DOM, use the chart menu (Trade) or the order-entry bar.</p>'}
       <h4 class="acsub">Recent orders</h4>${BRK.hist.length?`<table class="atbl"><tr><th>#</th><th>Side</th><th>Type</th><th>Role</th><th>Qty</th><th>Price</th><th>Status</th></tr>${BRK.hist.slice(-25).reverse().map(o=>`<tr><td>${o.id}</td><td class="${o.side>0?'up':'dn'}">${sideTxt(o.side)}</td><td>${o.type}</td><td>${o.role}</td><td>${o.filled}/${o.qty}</td><td>${o.status==='filled'?fP(o.avgFill):o.px!=null?fP(o.px):'–'}</td><td>${o.status}</td></tr>`).join('')}</table>`:'<p class="acnote">None yet.</p>'}`;
   }else if(tab==='execs'){
     h=BRK.fills.length?`<table class="atbl"><tr><th>Time</th><th>Side</th><th>Qty</th><th>Price</th><th>Type</th><th>Role</th><th>P&L</th><th>Comm.</th></tr>${BRK.fills.slice(-300).reverse().map(f=>`<tr><td>${clock(f.t,true)}</td><td class="${f.side>0?'up':'dn'}">${sideTxt(f.side)}</td><td>${f.qty}</td><td>${fP(f.px)}</td><td>${f.type}</td><td>${f.role}</td><td class="${cls(f.pnl)}">${f.pnl?money(f.pnl):''}</td><td>${money(-f.comm)}</td></tr>`).join('')}</table>`:'<p class="acnote">No executions in this session yet.</p>';
@@ -6612,13 +6834,13 @@ function makeWsFeed(url,sub,opt){
     history(i){const H=this.H; openSession(i); if(H&&i<H.dnum.length){const a=H.dayA[i], b=H.dayA[i+1]; for(let k=a;k<b;k++) addTrade(H.T[k],H.S[k],H.Z[k],H.P[k])} sim.t=i*DAY+CLOSE},
     step(){return true},
     open(i){
-      const H=this.H;
+      const H=this.H; BK.real=this.qt; BK.tch=this.qt&&!!opt.offline; BK.rec=false;   // Quantower: nothing made up before the first quote / book
       if(H&&i<H.dnum.length){
         const a=H.dayA[i], b=H.dayA[i+1];
         sim.p=(a<b?H.P[a]:Math.round(this.first.price/TICK))+.5; BK.on=true; openSession(i); BK.on=false;
         for(let k=a;k<b;k++) addTrade(H.T[k],H.S[k],H.Z[k],H.P[k]);
         if(b>a){sim.t=H.T[b-1]; sim.p=H.P[b-1]+.5}
-        BK.on=true; bkInit(sim.p); BK.lastSnap=-1e9;
+        BK.on=true; bkInit(sim.p); BK.lastSnap=-1e9; brSync();
         this.lastPx=H.lastPx; this.lastSd=H.lastSd;
       }else{BK.on=true; sim.p=Math.round(this.first.price/TICK)+.5; openSession(i)}
       this.live=true; this.wall=performance.now();
@@ -6640,7 +6862,9 @@ function makeWsFeed(url,sub,opt){
           if(this.qt) try{setupsTrade(r.ms,px,r.size,r.sd||0)}catch(e){console.warn('setups',e)}   // 08.12: setup alerts
         }else if(r.type==='quote'){
           this.bid=Math.round(r.bid/TICK); this.ask=Math.round(r.ask/TICK);
-          if(!this.book){bkMoveTo(this.bid); if(r.bs) BK.bs[bkI(this.bid)]=r.bs; if(r.as) BK.bs[bkI(this.ask)]=r.as}
+          if(BK.real&&!this.book){BK.ask=this.ask; BK.lo=this.bid; BK.hi=this.ask; BK.rec=!!(r.bs||r.as); BK.bs.fill(0)}
+          else if(BK.real) BK.ask=this.ask;
+          if(!this.book){bkMoveTo(this.bid); if(BK.real) BK.ask=this.ask; if(r.bs) BK.bs[bkI(this.bid)]=r.bs; if(r.as) BK.bs[bkI(this.ask)]=r.as}
         }else{
           this.book=true; const b=r.bids.length?Math.round(+r.bids[0][0]/TICK):BK.bid;
           if(Math.abs(b-(BK.base+BKN/2))>BKN/4){BK.base=b-BKN/2; BK.bs.fill(0); BK.ws.fill(0); BK.chg.fill(0)}
@@ -6648,13 +6872,14 @@ function makeWsFeed(url,sub,opt){
           for(const [p,z] of r.bids) BK.bs[bkI(Math.round(+p/TICK))]=+z||0;
           for(const [p,z] of r.asks) BK.bs[bkI(Math.round(+p/TICK))]=+z||0;
           if(r.asks.length) this.ask=Math.round(+r.asks[0][0]/TICK); this.bid=b;
+          if(BK.real){BK.ask=this.ask>b?this.ask:b+1; BK.lo=b; BK.hi=BK.ask; for(const [p] of r.bids) BK.lo=Math.min(BK.lo,Math.round(+p/TICK)); for(const [p] of r.asks) BK.hi=Math.max(BK.hi,Math.round(+p/TICK)); BK.rec=r.bids.length>0&&r.asks.length>0}
         }
         k++;
       }
       const now=performance.now(), dt=Math.min(2,(now-this.wall)/1000); this.wall=now;
       const sh=exSec(Date.now())+TOFF, dn=Math.floor(sh/DAY), s=sh-dn*DAY, cur=Math.round(CAL[CAL.length-1].getTime()/864e5);
       if(dn===cur&&s>=OPEN&&s<CLOSE){const t=(CAL.length-1)*DAY+s; if(t>sim.t){sim.t=t; k++}}
-      if(BK.on&&dt>0){if(this.book){if(sim.t-BK.lastSnap>=1){BK.lastSnap=sim.t; HM.push()}} else bkStep(dt)}
+      if(BK.on&&dt>0){if(this.book){if(bkHas()&&sim.t-BK.lastSnap>=1){BK.lastSnap=sim.t; HM.push()}} else bkStep(dt)}
       return k>0;
     }};
   let done, settled=false; F.ready=new Promise(r=>{done=v=>{if(!settled){settled=true; clearTimeout(timer); r(v)}}});
@@ -7107,43 +7332,96 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
 async function busy(msg){$('#busyMsg').textContent=msg; $('#busy').hidden=false; await nextFrame(); await nextFrame()}
 const unbusy=()=>{$('#busy').hidden=true};
 const etOf=s=>(s-TOFF+DAY)%DAY, sesOf=et=>(et+TOFF)%DAY;   // session seconds ⇄ New York seconds
-function setPlaying(v){G.playing=v; const b=$('#pp'); b.textContent=v?'Pause':'Play'; b.setAttribute('aria-pressed',!v)}
+function setPlaying(v){G.playing=v; const b=$('#pp'); b.textContent=v?'Pause':'Play'; b.setAttribute('aria-pressed',!v);
+  const r=$('#rbar [data-r="pp"]'), L=v?'Pause':'Play'; r.setAttribute('data-state',v?'playing':'paused'); r.setAttribute('title',L); r.setAttribute('aria-label',L)}   // the same state on the replay bar's button: icon and name
 // jumps never carry a position across: it is closed at the current price first
 function closeOut(){if(liveMode()) return;   // a real Quantower position / orders are never closed by a replay jump
   if(BRK.orders.length) cancelAll(); if(BRK.q){placeOrder({side:-Math.sign(BRK.q),type:'MKT',qty:Math.abs(BRK.q),role:'exit'}); toast('Position closed before the jump','info')}}
-function afterJump(){alPrev=D.last; alBars=D.m1.length; for(const P of panes){P.V.scroll=0; P.V.tsN=null; P.V.tsOff=0} allDirty(); syncReplayBar(true)}
+// keep: a step or a jump leaves zoom and scroll alone; only when the newest bar would be out of sight the chart goes to it
+function afterJump(keep){alPrev=D.last; alBars=D.m1.length; for(const P of panes){if(keep) keepView(P); else P.V.scroll=0; P.V.tsN=null; P.V.tsOff=0} allDirty(); syncReplayBar(true)}
+function keepView(P){
+  const V=P.V, g=V.g; if(P.S.view!=='chart'||!g) return; const B=bars(P.S.bt), n=B.length, c=B[n-1]; if(!c) return;
+  V.lastN=n; const x=g.R-V.scroll*V.barW; if(x>g.plotW+.5||x-V.barW<0) V.scroll=0;
+  if(!V.autoY&&V.tickPx){const h=g.pH/2/V.tickPx; if(c.l>V.center+h||c.h<V.center-h) V.center=c.c}
+}
 // go to time T of the replayed session: back = nearest checkpoint, then forward
 async function seekTo(T){
-  if(!RP.on) return;
-  const d0=RP.day*DAY+OPEN, d1=RP.day*DAY+CLOSE; T=clamp(T,d0,d1);
-  if(Math.abs(T-sim.t)<.05) return;
-  const far=T-sim.t>1800; if(far) await busy('Fast-forwarding…');
+  if(!RP.on||RP.wait) return;
+  const d0=RP.day*DAY+OPEN, d1=RP.day*DAY+CLOSE; T=Math.round(clamp(T,d0,d1)*1000)/1000;
+  if(Math.abs(T-sim.t)<(FEED.run?.0005:.05)) return;
+  const far=T-sim.t>(FEED.run?14400:1800); if(far){RP.wait=true; await busy('Fast-forwarding…')}
   try{
-    if(T<sim.t){closeOut(); let cp=RP.cps[0]; for(const c of RP.cps){if(c.t<=T+1e-6) cp=c; else break}
+    if(FEED.run) rpGo(FEED.lb(T),T);
+    else if(T<sim.t){closeOut(); let cp=RP.cps[0]; for(const c of RP.cps){if(c.t<=T+1e-6) cp=c; else break}
       quiet(()=>{cpRestore(cp); RP.ended=false; RP.reported=false; while(sim.t<T-.05&&replayStep());})}
     else{RP.seeking=true; try{while(sim.t<T-.05&&replayStep());}finally{RP.seeking=false}}
-  }finally{if(far) unbusy()}
-  afterJump();
+  }finally{if(far){RP.wait=false; unbusy()}}
+  afterJump(true);
 }
-// one bar of the active chart forward or back
+// the chart whose bars the step counts: the active one, else the last one used, else the first on screen (the terminal or the DOM may be active)
+function stepPane(){const ok=P=>P&&panes.includes(P)&&P.S.view==='chart'; return RP.pane=ok(active)?active:ok(RP.pane)?RP.pane:shown().find(ok)||null}
+/* 16.12: one bar forward or back. After a step the newest bar is always finished: forward = the next bar that has prints, whole
+   (minutes without trades have no bar and are skipped), back = the newest bar goes away. One click = exactly one bar. */
 function stepBar(dir){
-  if(!RP.on) return; const bt=active&&active.S.view==='chart'?active.S.bt:'1m', sp=btSpec(bt)||btSpec('1m');
-  if(sp.span){const span=sp.span, k=Math.floor(sim.t/span+1e-9); seekTo(dir>0?(k+1)*span:(sim.t-k*span<.15?(k-1)*span:k*span)); return}
+  if(!RP.on||RP.wait) return; const P=stepPane(), bt=P?P.S.bt:'1m', sp=btSpec(bt)||btSpec('1m');
+  if(FEED.run) return stepTick(dir,bt,sp);
+  const t=Math.round(sim.t*10)/10;
+  if(sp.span){const span=sp.span, k=Math.floor(t/span); seekTo(dir>0?(k+1)*span:(t-k*span<.15?(k-1)*span:k*span)); return}
   if(sp.k==='D'||sp.k==='W'){seekTo(dir>0?RP.day*DAY+CLOSE:RP.start); return}
-  if(dir>0){const n0=bars(bt).length; let tn=TR.n, j=0; RP.seeking=true;
-    try{while(replayStep()){if(TR.n!==tn&&++j%5===0){tn=TR.n; if(bars(bt).length!==n0) break}}}finally{RP.seeking=false} afterJump(); return}
+  if(dir>0){const n0=bars(bt).length; let tn=TR.n; RP.seeking=true;
+    try{while(replayStep()){if(TR.n!==tn){tn=TR.n; if(bars(bt).length!==n0) break}}}finally{RP.seeking=false} afterJump(true); return}
   const B=bars(bt); if(!B.length) return; let i=B.length-1; if(sim.t-B[i].t0<.15&&i>0) i--; seekTo(B[i].t0);
+}
+const spanEnd=(t,span)=>Math.min(sesEnd(),(Math.floor(t/span)+1)*span);
+const tkDay0=()=>{let a=D.tk.length; while(a>0&&D.tk[a-1].t0>=D.day.t0) a--; return a};
+function stepTick(dir,bt,sp){
+  const F=FEED, T=F.T, d0=D.day.t0, E=sesEnd();
+  if(dir>0){
+    if(sim.t>=E-1e-6){toast(LANG==='uk'?'Кінець сесії. Іншу сесію можна вибрати ножицями або в «Session…»':'End of the session. Pick another one with the scissors or in Session…','info'); return}
+    const none=()=>toast(LANG==='uk'?'Далі угод ще немає':'No more prints yet','info');
+    if(sp.span||sp.k==='D'||sp.k==='W'){
+      const endOf=t=>sp.span?spanEnd(t,sp.span):E; let e=F.pos>F.s0?endOf(T[F.pos-1]):0;
+      if(!(e>sim.t+1e-6)){if(F.pos>=F.end) return none(); e=endOf(T[F.pos])}
+      rpGo(F.lb(e),e);
+    }else{if(F.pos>=F.end) return none(); stepEvent(bt,sp)}
+    afterJump(true); return;
+  }
+  if(F.pos<=F.s0) return;
+  let pos, t;
+  if(sp.span){pos=F.lb(Math.floor(T[F.pos-1]/sp.span)*sp.span); t=pos>F.s0?spanEnd(T[pos-1],sp.span):d0}
+  else if(sp.k==='D'||sp.k==='W'){pos=RP.sp; t=RP.start; if(pos>=F.pos&&t>=sim.t) return}
+  else{
+    if(sp.src==='tk'){const n=D.tk.length-tkDay0(); pos=F.s0+Math.floor((n-1)/sp.m)*sp.m*250}
+    else{bars(bt); const st=cache[bt].st; let j=st.length-1; while(j>=0&&st[j].i>=TR.n) j--; pos=Math.max(F.s0,j<0?0:F.pos-(TR.n-st[j].i))}
+    t=pos>F.s0?T[pos-1]:d0;
+  }
+  rpGo(pos,t); afterJump(true);
+}
+// tick, volume, range, delta bars: print by print until the next print would open another bar; Renko: until a brick closes
+function stepEvent(bt,sp){
+  const F=FEED, o=RP.poff, one=()=>F.run(F.pos+1,Math.max(sim.t,F.T[F.pos])), was=RP.seeking; RP.seeking=true;
+  try{
+    if(sp.k==='RK'){const n0=bars(bt).length; do one(); while(F.pos<F.end&&bars(bt).length<=n0)}
+    else if(sp.src==='tk'){const b0=tkDay0(); do one(); while(F.pos<F.end&&!(D.tk[D.tk.length-1].n>=250&&(D.tk.length-b0)%sp.m===0))}
+    else do one(); while(F.pos<F.end&&!trNew(bars(bt)[cache[bt].arr.length-1],sp.k,sp.n,F.T[F.pos],F.P[F.pos]+o));
+  }finally{RP.seeking=was}
+}
+function rpToBar(ev){const sp=btSpec(ev.bt), cnt=()=>{const B=bars(ev.bt); let n=0; while(n<B.length&&dayOf(B[B.length-1-n].t0)===RP.day) n++; return n}; let c=cnt(); while(c<ev.k&&FEED.pos<FEED.end){stepEvent(ev.bt,sp); c=cnt()}}
+// the live feed waits aside (its messages queue up), the terminal trades the simulator meanwhile — a replay never sends a real order
+function rpEnter(){
+  if(RP.on) return;
+  if(FEED.kind==='sim') RP.live={day:D.days.length-1,t:sim.t};
+  if(FEED.qt){RP.live={day:CAL.length-1,t:sim.t,qt:true}; RP.liveFeed=FEED; RP.wasQt=LV.mode==='qt'; if(RP.wasQt) setLiveMode('sim');
+    RP.hm=FEED.book&&HM.n?{n:HM.n,t:HM.t.slice(0,HM.n),bid:HM.bid.slice(0,HM.n),sz:HM.sz.slice(0,HM.n*HM.L)}:null; FEED=qtReplayFeed(RP.liveFeed)}
 }
 async function startReplay(i,startEt,opt){
   closeDialog(); await busy('Building the replay…');
   try{
     closeOut();
-    if(!RP.on&&FEED.kind==='sim') RP.live={day:D.days.length-1,t:sim.t};
-    // Quantower: the live feed waits aside (its messages queue up), the terminal trades the simulator meanwhile — a replay never sends a real order
-    if(!RP.on&&FEED.qt){RP.live={day:CAL.length-1,t:sim.t,qt:true}; RP.liveFeed=FEED; RP.wasQt=LV.mode==='qt'; if(RP.wasQt) setLiveMode('sim'); FEED=qtReplayFeed(RP.liveFeed)}
+    rpEnter();
     if(FEED.kind==='csv'){const np=opt.blind?(Math.random()<.5?-1:1)*(400+Math.floor(Math.random()*2000)):0; if(np!==RP.poff){RP.poff=np; RP.poffChanged=true}}
     RP.blind=!!opt.blind; RP.big=opt.big||0;
-    replayBuild(i,sesOf(startEt));
+    replayBuild(i,Math.min(sesOf(startEt),CLOSE-60));
   }finally{unbusy()}
   setPlaying(false); $('#rbar').hidden=false; updateSource(); afterJump();
   toast(RP.blind?'Blind session ready · press Play':`Replay ${realDate(i*DAY)} from ${clock(sim.t)} · press Play`,'info');
@@ -7154,32 +7432,47 @@ async function exitReplay(){
   $('#rbar').hidden=true; setPlaying(true); updateSource(); afterJump();
 }
 // pick mode: the next click on a chart starts the replay at that bar (the chart is cut there, everything after is hidden)
-const RPK={on:false,big:0};
-function rpPickArm(big){RPK.on=true; RPK.big=big||0; document.body.classList.add('rppick');
+const RPK={on:false,big:0}, rpkDraw=()=>{for(const P of panes) P.ovDirty=true};
+function rpPickArm(big){RPK.on=true; RPK.big=big||0; document.body.classList.add('rppick'); rpkDraw();
   toast(LANG==='uk'?'Клікни на графіку свічку, з якої почати відмотку (Esc — скасувати)':'Click the bar on a chart to replay from (Esc cancels)','info')}
-function rpPickOff(){RPK.on=false; document.body.classList.remove('rppick')}
+function rpPickOff(){RPK.on=false; document.body.classList.remove('rppick'); rpkDraw()}
 document.addEventListener('keydown',e=>{if(RPK.on&&e.key==='Escape'){rpPickOff(); e.stopPropagation()}},true);
 document.addEventListener('pointerdown',e=>{
-  if(!RPK.on) return; const P=panes.find(q=>q.S.view==='chart'&&q.V.g&&q.cv&&q.el.contains(e.target)); if(!P) return;
+  if(!RPK.on||e.button) return; const P=panes.find(q=>q.S.view==='chart'&&q.V.g&&(e.target===q.cv||e.target===q.ov)); if(!P) return;
   e.preventDefault(); e.stopPropagation(); rpPickOff();
-  const r=P.cv.getBoundingClientRect(), x=e.clientX-r.left; if(x>P.V.g.plotW) return;
-  startReplayAt(P.V.g.tAt(x),{big:RPK.big});
+  const r=P.cv.getBoundingClientRect(), x=e.clientX-r.left; if(x>=P.V.g.plotW) return;
+  RP.pane=P; startReplayBar(P.S.bt,P.V.g.B,P.V.g.barAt(x),{big:RPK.big});
 },true);
+// start at bar i of the chart: that bar is shown finished, the first step forward gives the next one
+function startReplayBar(bt,B,i,opt){
+  const c=B[i], nx=B[i+1], sp=btSpec(bt); if(!c) return;
+  if(sp.k==='D'||sp.k==='W'){const d=nx?dayOf(nx.t0)-1:dayOf(D.m1[D.m1.length-1].t0); return startReplayAt(d*DAY+CLOSE,opt)}
+  const d=dayOf(c.t0);
+  if(sp.span) return startReplayAt(Math.min(d*DAY+CLOSE,(Math.floor(c.t0/sp.span)+1)*sp.span),{...opt,day:d});
+  if(sp.k==='RK'||!(FEED.qt||FEED.run)) return startReplayAt((nx?nx.t0:c.tl||sim.t)+.001,{...opt,day:d});
+  let j=i; while(j>0&&dayOf(B[j-1].t0)===d) j--;
+  return startReplayAt(c.t0-.001,{...opt,day:d,ev:{bt,k:i-j+1}});
+}
 async function startReplayAt(T,opt){
-  const i=clamp(Math.floor(T/DAY),0,CAL.length-1), s=clamp(T-i*DAY,OPEN,CLOSE-60);
-  closeDialog(); await busy(LANG==='uk'?'Готую відмотку…':'Building the replay…');
-  try{
-    closeOut();
-    if(!RP.on&&FEED.kind==='sim') RP.live={day:D.days.length-1,t:sim.t};
-    if(!RP.on&&FEED.qt){RP.live={day:CAL.length-1,t:sim.t,qt:true}; RP.liveFeed=FEED; RP.wasQt=LV.mode==='qt'; if(RP.wasQt) setLiveMode('sim'); FEED=qtReplayFeed(RP.liveFeed)}
-    RP.blind=false; RP.big=(opt&&opt.big)||0;
-    replayBuild(i,s);
-  }finally{unbusy()}
+  opt=opt||{}; if(RP.wait) return; T=Math.round(T*1000)/1000;
+  const i=opt.day!=null?opt.day:clamp(Math.floor((T-1e-6)/DAY),0,CAL.length-1), s=clamp(T-i*DAY,OPEN+(opt.ev?0:60),CLOSE);
+  closeDialog();
+  if(RP.on&&FEED.run&&i===RP.day&&!RP.poff){   // the same session again: nothing to build
+    const t=i*DAY+s; rpGo(FEED.lb(t),t); if(opt.ev) quiet(()=>rpToBar(opt.ev)); RP.start=sim.t; RP.sp=FEED.pos; RP.hit=null; RP.blind=false; RP.big=opt.big||0; rpMark();
+  }else{
+    RP.wait=true; await busy(LANG==='uk'?'Готую відмотку…':'Building the replay…');
+    try{
+      closeOut(); rpEnter();
+      if(RP.poff){RP.poff=0; RP.poffChanged=true}   // prices shifted by blind training go back to the real ones
+      RP.blind=false; RP.big=opt.big||0;
+      replayBuild(i,s,opt.ev);
+    }finally{RP.wait=false; unbusy()}
+  }
   setPlaying(false); $('#rbar').hidden=false; updateSource(); afterJump();
-  toast((LANG==='uk'?'Відмотка ':'Replay ')+`${realDate(i*DAY)} ${clock(sim.t)} · `+(LANG==='uk'?'натисни Play; ордери тут — симулятор, не реальні':'press Play; orders here are simulated'),'info');
+  toast((LANG==='uk'?'Відмотка ':'Replay ')+`${realDate(i*DAY)} ${clock(sim.t)} · `+(LANG==='uk'?'натисни ▶ або Play; угоди реальні, стакан — лише справжній запис; ордери навчальні, на біржу не йдуть':'press ▶ or Play; prints are real, the book only as recorded; orders are practice, nothing goes to the exchange'),'info');
 }
 // one step of the chosen size (bar of the active chart, or a number of seconds) forward or back
-function rpStep(dir){const v=$('#rstep').value; if(v==='bar') stepBar(dir); else seekTo(sim.t+dir*(+v||60))}
+function rpStep(dir){const v=$('#rstep').value||'bar'; if(v==='bar') stepBar(dir); else seekTo(sim.t+dir*(+v||60))}
 function replayEnded(){setPlaying(false); if(RP.on&&!RP.reported){RP.reported=true; RP.ended=true; openReport()}}
 function replayBigPause(){const h=RP.hit; RP.hit=null; setPlaying(false); toast(`Paused · ${sideTxt(h.side)} ${h.size} @ ${fP(h.px)}`,'alert'); beep(740,.15)}
 let rsDrag=false;
@@ -7194,7 +7487,7 @@ function syncReplayBar(force){
 function wireReplayBar(){
   const bar=$('#rbar'), sl=$('#rslider');
   bar.addEventListener('click',e=>{const b=e.target.closest('[data-r]'); if(!b) return; const a=b.dataset.r;
-    if(a==='start') seekTo(RP.start); else if(a==='b5') seekTo(sim.t-300); else if(a==='f5') seekTo(sim.t+300);
+    if(a==='start'){if(FEED.run){rpGo(RP.sp,RP.start); afterJump(true)} else seekTo(RP.start)} else if(a==='b5') seekTo(sim.t-300); else if(a==='f5') seekTo(sim.t+300);
     else if(a==='bbar') stepBar(-1); else if(a==='fbar') stepBar(1); else if(a==='sb') rpStep(-1); else if(a==='sf') rpStep(1); else if(a==='pp') setPlaying(!G.playing); else if(a==='pick') rpPickArm(RP.big); else if(a==='report') openReport(); else if(a==='setup') openReplayDialog(); else if(a==='exit') exitReplay()});
   sl.addEventListener('input',()=>{rsDrag=true; $('#rtime').textContent=clock(RP.day*DAY+OPEN+ +sl.value,true)+' '+tzName()});
   sl.addEventListener('change',()=>{rsDrag=false; seekTo(RP.day*DAY+OPEN+ +sl.value)});
@@ -7240,7 +7533,7 @@ function openReport(){
   const lA=avg(longs,x=>at(x.entry)), sA=avg(shorts,x=>at(x.entry));
   openDialog(`Replay report · ${real}${RP.blind?' (blind)':''}`,body=>{
     const card=(k,v,c)=>`<div class="accard"><span>${k}</span><b class="${c||''}">${v}</b></div>`, cls=v=>v>0?'up':v<0?'dn':'';
-    body.innerHTML=`<p class="idesc">${RP.ended?'The session is over.':`Replayed up to ${clock(sim.t)} ${tzName()}.`} ${SYM} · ${ETH?'ETH':'RTH'} · ${FEED.kind==='csv'?'imported ticks':'simulated'}${RP.blind?' · the date was hidden while you traded':''}.</p>
+    body.innerHTML=`<p class="idesc">${RP.ended?'The session is over.':`Replayed up to ${clock(sim.t)} ${tzName()}.`} ${SYM} · ${ETH?'ETH':'RTH'} · ${FEED.qtReplay?'Quantower':FEED.kind==='csv'?'imported ticks':'simulated'}${RP.blind?' · the date was hidden while you traded':''}.</p>
       <h4 class="acsub">Your trading</h4>
       <div class="acgrid">${card('Net P&L',money(st.net),cls(st.net))}${card('Trades',st.n)}${card('Win rate',st.n?Math.round(st.wins/st.n*100)+'%':'–')}${card('Profit factor',st.n?(isFinite(st.pf)?st.pf.toFixed(2):'∞'):'–')}
       ${card('Avg win / loss',st.n?`${money(st.avgW)} / ${money(st.avgL)}`:'–')}${card('Expectancy',st.n?money(st.exp):'–',cls(st.exp))}${card('Max drawdown',money(-st.dd),st.dd?'dn':'')}${card('Avg MAE / MFE',st.n?`${st.mae.toFixed(1)} / ${st.mfe.toFixed(1)} t`:'–')}
@@ -7466,6 +7759,8 @@ const UK={
 "Terminal: buy / sell":"Термінал: купити / продати","Terminal: send orders":"Термінал: ордери","Order-entry bar under the DOM":"Панель ордерів під стаканом","Sounds":"Звуки","Flat":"Флет","Buy Mkt":"Купити","Sell Mkt":"Продати","Rev":"Розв.","Cxl":"Скас.",
 "Price crosses":"Ціна перетинає","Big print":"Великий принт","Tape speed":"Швидкість стрічки","Stacked imbalance (1-minute bar)":"Стековий дисбаланс (1-хв бар)","Drawn line":"Намальована лінія","Active":"Активний","Off":"Вимкнено",
 "Session":"Сесія","Start at (New York time)":"Почати о (час Нью-Йорка)","Blind training":"Сліпе тренування","Pause on prints of at least (0 = off)":"Пауза на угоді від (0 = вимк.)","Start replay":"Почати повтор","Exit replay":"Вийти з повтору",
+"Replay: click, then click the bar to start from (like TradingView)":"Повтор: натисни, потім клікни свічку, з якої почати (як у TradingView)","Pick another start on the chart":"Вибрати інший старт на графіку","One step back":"Крок назад","One step forward":"Крок вперед",
+"Step":"Крок","Step size":"Розмір кроку","Speed":"Швидкість","1 bar":"1 бар","1 min":"1 хв","5 min":"5 хв","15 min":"15 хв","30 min":"30 хв","1 hour":"1 год","Pause on prints ≥":"Пауза на угоді ≥",
 "Report":"Звіт","Session…":"Сесія…","Back to where the replay started":"До початку повтору","Back 5 minutes":"Назад на 5 хвилин","Forward 5 minutes":"Вперед на 5 хвилин","One bar back (active chart)":"На бар назад (активний графік)","One bar forward (active chart)":"На бар вперед (активний графік)",
 "Session time":"Час сесії","Print size":"Розмір угоди","Pause the replay when a single print is at least this size":"Пауза повтору, коли одна угода не менша за цей розмір","Blind session":"Сліпа сесія",
 "Your trading":"Ваша торгівля","The session":"Сесія","Copy summary":"Копіювати підсумок","Replay this session again":"Повторити цю сесію ще раз","Next session":"Наступна сесія","Another blind session":"Ще одна сліпа сесія",
@@ -7493,7 +7788,7 @@ Object.assign(UK,{"Minimize (to the bar at the top)":"Згорнути (на п�
   "Keep at least one window on screen":"Хоча б одне вікно має лишатися на екрані","Keep at least one docked window":"Хоча б одне вікно має лишатися в сітці","Resize":"Змінити розмір",
   "Window closed · right-click a window header to reopen it":"Вікно закрито · ПКМ на шапці вікна, щоб відкрити знову","Other windows closed · Reopen closed window brings them back":"Інші вікна закрито · «Відкрити закрите вікно» поверне їх",
   "Window: maximize / restore":"Вікно: розгорнути / відновити","Window: minimize":"Вікно: згорнути","Window: float / dock":"Вікно: плаваюче / в сітку","Window: close":"Вікно: закрити","Dbl-click":"Подв. клік"});
-Object.assign(UK,{"Session VWAP with ±1σ, ±2σ and ±3σ standard deviation bands.": "VWAP сесії зі смугами стандартного відхилення ±1σ, ±2σ і ±3σ.", "Volume at every price. A side profile docked on the right (today, previous day, week, month, a composite of N days or the visible bars), a profile for every session on the chart, developing POC / value area lines, naked POC / VAH / VAL of past sessions until price touches them, and high / low volume nodes.": "Об’єм на кожній ціні. Бічний профіль праворуч (сьогодні, попередній день, тиждень, місяць, композит за N днів або видимі бари), профіль для кожної сесії на графіку, лінії POC / зони вартості, що формуються, «голі» POC / VAH / VAL минулих сесій, доки ціна їх не торкнеться, і вузли високого / низького об’єму.", "A compact TPO (market profile) for every session drawn on the price chart, starting at the session open: blocks or letters per period, value area and POC.": "Компактний TPO (ринковий профіль) для кожної сесії прямо на ціновому графіку, від відкриття сесії: блоки або літери за періодами, зона вартості й POC.", "Volume at every price inside each bar: bid x ask, delta, volume, profile, ladder or trades, in one or two columns. Imbalances are found tick by tick, with stacked zones, unfinished auctions, absorption, exhaustion and naked POCs. Shown at any zoom (Show footprint: Always): numbers when they fit, coloured cells when zoomed far out. Or only when zoomed in, like before.": "Об’єм на кожній ціні всередині бару: bid x ask, дельта, об’єм, профіль, драбина або кількість угод, в одній чи двох колонках. Дисбаланси шукаються потиково, зі стековими зонами, незавершеними аукціонами, поглинанням, виснаженням і «голими» POC. Показується за будь-якого масштабу (Показувати футпринт: Завжди): числа, коли поміщаються, кольорові клітинки при сильному віддаленні. Або лише при наближенні, як раніше.", "Bubbles for large trades, with a separate minimum for buys and sells. A big order usually fills as many small prints in a row, so with “Combine consecutive prints” on, prints on one side that follow each other quickly are added up into one trade (5 prints of 10 = one bubble of 50).": "Бульбашки великих угод з окремим мінімумом для купівель і продажів. Великий ордер зазвичай виконується багатьма дрібними принтами поспіль, тому з увімкненим «Об’єднувати послідовні принти» принти однієї сторони, що швидко йдуть один за одним, додаються в одну угоду (5 принтів по 10 = одна бульбашка 50).", "Running sum of buy minus sell volume, in its own panel.": "Накопичена сума об’єму купівель мінус продажів, в окремій панелі.", "Rows of per-bar totals under the chart. Pick any rows: volume, average volume at price (AVAP), delta, cumulative delta, delta change, min/max intrabar delta, delta %, number of trades, bar duration.": "Рядки підсумків для кожного бару під графіком: об’єм, середній об’єм на ціну (AVAP), дельта, кумулятивна дельта, зміна дельти, мін./макс. дельта всередині бару, дельта %, кількість угод, тривалість бару.", "Resting limit orders from the simulated order book, drawn behind the bars: the brighter, the more size waits at that price. You can watch walls hold, get eaten or get pulled. The book is recorded once a second from today’s open.": "Лімітні ордери зі стакану, намальовані за барами: що яскравіше, то більший обсяг чекає на цій ціні. Видно, як стіни тримаються, з’їдаються або знімаються. Стакан записується щосекунди від відкриття сьогоднішньої сесії.", "Average resting size on the ask (up) and the bid (down) across the first N levels during each bar, with bid minus ask as a line. Recorded from today’s open.": "Середній обсяг лімітних ордерів на ask (вгору) і bid (вниз) у перших N рівнях за кожен бар, плюс лінія bid мінус ask. Записується від відкриття сьогоднішньої сесії.", "How fast the tape runs in each bar: trades, volume, ask volume, bid volume or delta per N seconds. Bars above the moving-average filter are highlighted and can paint the price bars.": "Як швидко йде стрічка в кожному барі: угоди, об’єм, об’єм ask, об’єм bid або дельта за N секунд. Бари вище фільтра ковзної середньої підсвічуються і можуть фарбувати цінові бари.", "Colours every bar by its RSI value.": "Фарбує кожен бар за значенням RSI.", "Boxes around fixed time blocks with high, low, size and volume.": "Рамки навколо фіксованих блоків часу з максимумом, мінімумом, розміром і об’ємом.", "Two exponential moving averages.": "Дві експоненційні ковзні середні."});
+Object.assign(UK,{"Session VWAP with ±1σ, ±2σ and ±3σ standard deviation bands.": "VWAP сесії зі смугами стандартного відхилення ±1σ, ±2σ і ±3σ.", "Volume at every price. A side profile docked on the right (today, previous day, week, month, a composite of N days or the visible bars), a profile for every session on the chart, developing POC / value area lines, naked POC / VAH / VAL of past sessions until price touches them, and high / low volume nodes.": "Об’єм на кожній ціні. Бічний профіль праворуч (сьогодні, попередній день, тиждень, місяць, композит за N днів або видимі бари), профіль для кожної сесії на графіку, лінії POC / зони вартості, що формуються, «голі» POC / VAH / VAL минулих сесій, доки ціна їх не торкнеться, і вузли високого / низького об’єму.", "A compact TPO (market profile) for every session drawn on the price chart, starting at the session open: blocks or letters per period, value area and POC.": "Компактний TPO (ринковий профіль) для кожної сесії прямо на ціновому графіку, від відкриття сесії: блоки або літери за періодами, зона вартості й POC.", "Volume at every price inside each bar: bid x ask, delta, volume, profile, ladder or trades, in one or two columns. Imbalances are found tick by tick, with stacked zones, unfinished auctions, absorption, exhaustion and naked POCs. Shown at any zoom (Show footprint: Always): numbers when they fit, coloured cells when zoomed far out. Or only when zoomed in, like before.": "Об’єм на кожній ціні всередині бару: bid x ask, дельта, об’єм, профіль, драбина або кількість угод, в одній чи двох колонках. Дисбаланси шукаються потиково, зі стековими зонами, незавершеними аукціонами, поглинанням, виснаженням і «голими» POC. Показується за будь-якого масштабу (Показувати футпринт: Завжди): числа, коли поміщаються, кольорові клітинки при сильному віддаленні. Або лише при наближенні, як раніше.", "Bubbles for large trades, with a separate minimum for buys and sells. A big order usually fills as many small prints in a row, so with “Combine consecutive prints” on, prints on one side that follow each other quickly are added up into one trade (5 prints of 10 = one bubble of 50).": "Бульбашки великих угод з окремим мінімумом для купівель і продажів. Великий ордер зазвичай виконується багатьма дрібними принтами поспіль, тому з увімкненим «Об’єднувати послідовні принти» принти однієї сторони, що швидко йдуть один за одним, додаються в одну угоду (5 принтів по 10 = одна бульбашка 50).", "Running sum of buy minus sell volume, in its own panel.": "Накопичена сума об’єму купівель мінус продажів, в окремій панелі.", "Rows of per-bar totals under the chart. Pick any rows: volume, average volume at price (AVAP), delta, cumulative delta, delta change, min/max intrabar delta, delta %, number of trades, bar duration.": "Рядки підсумків для кожного бару під графіком: об’єм, середній об’єм на ціну (AVAP), дельта, кумулятивна дельта, зміна дельти, мін./макс. дельта всередині бару, дельта %, кількість угод, тривалість бару.", "Resting limit orders from the order book, drawn behind the bars: the brighter, the more size waits at that price. You can watch walls hold, get eaten or get pulled. The book is recorded once a second from today’s open. With Quantower it is always the real book; in a replay it shows only what PotikBridge recorded.": "Лімітні ордери зі стакану, намальовані за барами: що яскравіше, то більший обсяг чекає на цій ціні. Видно, як стіни тримаються, з’їдаються або знімаються. Стакан записується щосекунди від відкриття сьогоднішньої сесії. З Quantower це завжди справжній стакан; у відмотці видно лише те, що записав PotikBridge.", "Average resting size on the ask (up) and the bid (down) across the first N levels during each bar, with bid minus ask as a line. Recorded from today’s open.": "Середній обсяг лімітних ордерів на ask (вгору) і bid (вниз) у перших N рівнях за кожен бар, плюс лінія bid мінус ask. Записується від відкриття сьогоднішньої сесії.", "How fast the tape runs in each bar: trades, volume, ask volume, bid volume or delta per N seconds. Bars above the moving-average filter are highlighted and can paint the price bars.": "Як швидко йде стрічка в кожному барі: угоди, об’єм, об’єм ask, об’єм bid або дельта за N секунд. Бари вище фільтра ковзної середньої підсвічуються і можуть фарбувати цінові бари.", "Colours every bar by its RSI value.": "Фарбує кожен бар за значенням RSI.", "Boxes around fixed time blocks with high, low, size and volume.": "Рамки навколо фіксованих блоків часу з максимумом, мінімумом, розміром і об’ємом.", "Two exponential moving averages.": "Дві експоненційні ковзні середні."});
 Object.assign(UK,{"Settings": "Налаштування", "Search settings": "Пошук налаштувань", "On the chart": "На графіку", "Visible": "Видимий", "Copy to all chart windows": "Скопіювати в усі графіки", "Add a study": "Додати індикатор", "＋ Add a study": "＋ Додати індикатор", "Classic studies: each can be added more than once, on the price chart or in its own panel.": "Класичні індикатори: кожен можна додати кілька разів, на ціновий графік або в окрему панель.", "Studies on this chart": "Індикатори на цьому графіку", "Price & trend": "Ціна й тренд", "Trading": "Торгівля", "Drawings (object tree)": "Малюнки (дерево об’єктів)", "Application": "Застосунок", "Data & instrument": "Дані та інструмент", "Backups": "Резервні копії", "TPO window": "Вікно TPO", "Bar type…": "Тип барів…", "Copy indicators to all windows": "Скопіювати індикатори в усі вікна", "Commission, slippage, order size and how you trade from the DOM and the chart.": "Комісія, прослизання, розмір ордера і як ви торгуєте зі стакану та графіка.", "Open a chart window to change its indicators.": "Відкрийте вікно графіка, щоб змінити його індикатори.", "Show footprint": "Показувати футпринт", "Always, at any zoom (footprint only)": "Завжди, за будь-якого масштабу (лише футпринт)", "Only when zoomed in": "Лише при наближенні", "Filter": "Фільтр", "Combine prints": "Об’єднання принтів", "Buys: show from size (contracts)": "Купівлі: показувати від розміру (контракти)", "Sells: show from size (contracts)": "Продажі: показувати від розміру (контракти)", "Up to size (0 = no limit)": "До розміру (0 = без обмеження)", "Combine consecutive prints on one side into one trade": "Об’єднувати послідовні принти однієї сторони в одну угоду", "… while the next print comes within ms": "… поки наступний принт приходить протягом мс", "… and stays within N ticks of the first price": "… і в межах N тіків від першої ціни", "An opposite print ends the trade": "Принт протилежної сторони завершує угоду", "Show how many prints were combined": "Показувати, скільки принтів об’єднано", "Line over the prices a combined trade swept": "Лінія через ціни, які пройшла об’єднана угода", "Toolbar position: right, left or floating": "Панель: справа, зліва або плаваюча", "Right side": "Справа", "Left side": "Зліва", "Floating": "Плаваюча", "Reopen closed window": "Відкрити закрите вікно", "Save a snapshot now": "Зберегти копію зараз", "Export to a file…": "Експорт у файл…", "Import a file…": "Імпорт із файлу…", "Restore": "Відновити", "Download": "Завантажити", "Click again to restore": "Натисніть ще раз, щоб відновити", "No snapshots yet.": "Копій ще немає.", "Saved": "Збережено", "Why": "Причина", "page opened": "сторінку відкрито", "every 5 minutes": "кожні 5 хвилин", "saved by you": "збережено вами", "before restoring a backup": "перед відновленням копії", "Recently deleted": "Нещодавно видалені", "Restore all": "Відновити всі", "Empty the bin": "Очистити кошик", "Deleted": "Видалено", "Days of history (TPO, profiles)": "Днів історії (TPO, профілі)", "Binance market": "Ринок Binance", "USDⓈ-M futures (perpetual)": "USDⓈ-M ф’ючерси (безстрокові)", "Spot": "Спот", "Binance · crypto, real data (live)": "Binance · крипта, реальні дані (наживо)", "Merge from here to the latest": "Об’єднати звідси до останнього", "Undo the joins in this profile": "Скасувати об’єднання в цьому профілі", "Merge the last…": "Об’єднати останні…", "All profiles (one composite)": "Усі профілі (один композит)", "Labels and info box": "Підписи та інфо-блок", "Price tags on the right edge": "Цінові мітки справа", "Live P&L band from the fill": "Смуга P&L від входу", "Best / worst price reached (MFE / MAE)": "Найкраща / найгірша ціна (MFE / MAE)", "Size by risk to the stop, $ (0 = use contracts)": "Розмір за ризиком до стопу, $ (0 = контракти)", "Three in a row": "Три в ряд", "Four in a row": "Чотири в ряд", "No closed windows to reopen": "Немає закритих вікон", "Window reopened": "Вікно відкрито знову", "Data…": "Дані…"});
 const UK_RX=[
   [/^Switch to live Binance data \(real (\w+) prices\)$/,'Перейти на живі дані Binance (реальні ціни $1)'],
