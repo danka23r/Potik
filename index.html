@@ -297,6 +297,20 @@ body.rppick .rbar [data-r="pick"]{color:var(--text);background:var(--ra)}
 .rbar select{padding:0 4px;margin-left:2px;cursor:pointer}
 .rbar select option{background:var(--bar)}
 .rbar select:hover,.rchk input[type=number]:hover{border-color:var(--dim)}
+/* 17.12: playback speed sits on the transport, next to Play: a frameless chip (gauge · 1× · caret) like the icon buttons, so it does not read as a second step field.
+   Off 1× it takes the Play blue. A thin line after it keeps the step size (#rstep, a framed field) apart */
+.rspd{position:relative;display:inline-flex;align-items:center;margin:0 9px 0 2px;color:color-mix(in srgb,var(--text) 78%,var(--bg))}
+.rspd::after{content:"";position:absolute;right:-9px;top:50%;width:1px;height:16px;margin-top:-8px;background:var(--line)}
+.rspd svg{position:absolute;top:50%;pointer-events:none}
+.rspd .rspd-i{left:5px;width:16px;height:16px;margin-top:-8px}
+.rspd .rspd-c{right:4px;width:10px;height:10px;margin-top:-5px;opacity:.7}
+.rbar .rspd select{-webkit-appearance:none;appearance:none;margin:0;padding:0 16px 0 24px;border-color:transparent;background:none;color:inherit;font-weight:500;text-align:center;text-align-last:center}
+.rspd:hover{color:var(--text)}
+.rbar .rspd select:hover{border-color:transparent;background:var(--rh)}
+.rbar .rspd select:active{background:var(--ra)}
+.rspd:has(option[value="1"]:not(:checked)){color:color-mix(in srgb,var(--mag) 55%,var(--text))}
+.rbar .rspd:has(option[value="1"]:not(:checked)) select{background:color-mix(in srgb,var(--mag) 16%,var(--bg))}
+.rbar .rspd:has(option[value="1"]:not(:checked)) select:hover{background:color-mix(in srgb,var(--mag) 24%,var(--bg))}
 .rseek{flex:1 1 200px;min-width:200px;gap:10px}
 /* the line is a border-image reaching out from the thumb: left of it the part already played. No script needed */
 #rslider{-webkit-appearance:none;appearance:none;flex:1 1 auto;width:0;min-width:80px;height:26px;margin:0;background:none;overflow:hidden;cursor:pointer}
@@ -315,7 +329,7 @@ body.rppick .rbar [data-r="pick"]{color:var(--text);background:var(--ra)}
 @media (max-width:1120px){.rbar{flex-wrap:wrap}.rgo{margin-left:auto}.rgo.rgrp::before{display:none}.rseek{order:1;flex-basis:calc(100% - 300px)}.rseek.rgrp{padding-left:0}.rseek.rgrp::before{display:none}.rflt{order:2}}
 @media (max-width:699px){.rseek{flex-basis:100%}.rflt.rgrp{padding-left:0}.rflt.rgrp::before{display:none}.rgo{order:3}}
 @media (max-width:479px){.rbar{column-gap:6px}.rgo.rgrp{padding-left:0}.rbar .rexit{width:28px;padding:0}.rexit span{display:none}.rbar button:not(.ric,.rplay,.rexit){padding:0 6px}}
-/* the top bar while replaying: same heights and states; its second Play steps aside, the speed stays */
+/* the top bar while replaying: same heights and states; its Play and speed step aside (the replay bar has both), outside the replay they stay */
 #srcb,#pp,#spd{height:23px}
 #srcb{display:inline-flex;align-items:center}
 #pp[hidden],#spd[hidden]{display:none}
@@ -324,7 +338,7 @@ body.rppick .rbar [data-r="pick"]{color:var(--text);background:var(--ra)}
 #pp:active,#rpb:active:not(:disabled){background:color-mix(in srgb,var(--text) 16%,var(--bar))}
 body.rppick canvas{cursor:crosshair!important}
 body.rppick #rpb{color:var(--text);border-color:var(--dim)}
-.app:has(>.rbar:not([hidden])) #pp{display:none}
+.app:has(>.rbar:not([hidden])) :is(#pp,#spd){display:none}
 .busy{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:rgba(0,0,0,.45)}
 .busy[hidden]{display:none}
 .busy .bx{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--q141017,#141017);border:1px solid var(--q2c2433,#2c2433);border-radius:10px;color:var(--text);font-size:13px}
@@ -821,6 +835,7 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
       <button type="button" class="ric" data-r="sb" title="One step back" aria-label="One step back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6v12M18 6.5v11L10 12z"/></svg></button>
       <button type="button" class="rplay" data-r="pp" data-state="paused" title="Play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg></button>
       <button type="button" class="ric" data-r="sf" title="One step forward" aria-label="One step forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 6v12M6 6.5v11l8-5.5z"/></svg></button>
+      <span class="rspd"><svg class="rspd-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 17.5a8.5 8.5 0 1 1 14.8 0"/><path d="M12 14l4-4.5"/><circle cx="12" cy="14" r=".6" fill="currentColor"/></svg><select id="rspd" aria-label="Playback speed" title="Playback speed" autocomplete="off"><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option><option value="60">60×</option><option value="120">120×</option><option value="250">250×</option><option value="500">500×</option></select><svg class="rspd-c" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg></span>
       <select id="rstep" aria-label="Step" title="Step size" autocomplete="off"><option value="bar" selected>1 bar</option><option value="60">1 min</option><option value="300">5 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select>
     </div>
     <div class="rgrp rseek">
@@ -1036,7 +1051,7 @@ else if(DCFG.src==='qt'&&ARCH){const A=await archLoad(DCFG.sym,ARCH.day,4);
       ARCH.n=A.n; BOOT_MSG=`Архів · ${DCFG.sym} · ${archDayName(ARCH.day)} · ${fK_(H.dayA[H.dayA.length-1]-H.dayA[H.dayA.length-2])} угод за день`}
     else BOOT_MSG=`Архів: за ${archDayName(ARCH.day)} у архіві ${DCFG.sym} немає угод цієї сесії. Працює симулятор.`}
   else BOOT_MSG=`Архів ${DCFG.sym} ${ARCH.day}: ${A.err||'день не знайдено'}. Працює симулятор.`}
-else if(DCFG.src==='qt'){const qd=clamp_(+DCFG.qtDays||5,1,30); {const m=document.getElementById('busyMsg'); if(m) m.textContent='Reading the saved Quantower history…'} const QC=await qtcLoad(DCFG.sym,qd); WSF=makeWsFeed(QT_URL(),JSON.stringify({type:'subscribe',symbol:DCFG.sym,days:qd,session:DCFG.ses,...(QC?{from:QC.lastMs+1}:{})}),{qt:true,qc:QC}); const ok=await WSF.ready; if(!ok){
+else if(DCFG.src==='qt'){const qd=clamp_(+DCFG.qtDays||5,1,30); {const m=document.getElementById('busyMsg'); if(m) m.textContent='Reading the saved Quantower history…'} const QC=await qtcLoad(DCFG.sym,qd); WSF=makeWsFeed(QT_URL(),JSON.stringify({type:'subscribe',symbol:DCFG.sym,days:qd,session:DCFG.ses,book:2,...(QC?{from:QC.lastMs+1}:{})}),{qt:true,qc:QC}); const ok=await WSF.ready; if(!ok){
   /* 21.11: no bridge (weekend, Quantower off) → show the real prints already saved in this browser, frozen at the last one,
      instead of a simulated market. Only with nothing saved does the simulator still run. */
   const why=WSF.status; WSF.close(); WSF=null; const C=QC||await qtcLoad(DCFG.sym,1), H=C&&wsCut(C.chunks);
@@ -1416,11 +1431,19 @@ const TP={cap:1<<16,n:0,lo:0,cnt(){return Math.min(this.n-this.lo,this.cap)},t:n
   push(t,px,sz,sd){const i=this.n&(this.cap-1); this.t[i]=t; this.px[i]=px; this.sz[i]=sz; this.sd[i]=sd; this.n++},
   at(k){return (this.n-1-k)&(this.cap-1)}};   // index of the k-th newest trade, k < min(n, cap)
 // DOM @Bid / @Ask accumulators: reset per price when it had no trade on that side for resetSec
-const AT=new Map(); let LT=null;
+// 17.12: they count only prints of the current session, and after «Reset @Bid / @Ask» only the prints that came after the click (ATR = the
+// number of prints played by then, TP.n), so a replay shows what the live DOM showed, also after a step back over checkpoints saved before the reset
+// x = [bid size, ask size, last bid time, last ask time, last bid print no., last ask print no.]
+const AT=new Map(); let LT=null, ATR=Infinity;
+const atV=(x,k)=>!x||x[2+k]<Math.floor(sim.t/DAY)*DAY||(TP.n>=ATR&&x[4+k]<ATR)?0:x[k];
 function atAdd(t,px,size,side){
-  let x=AT.get(px); if(!x){x=[0,0,-1e9,-1e9]; AT.set(px,x)}
-  const s=side>0?1:0, r=DOMCFG.resetSec; if(r>0&&t-x[2+s]>r) x[s]=0; x[s]+=size; x[2+s]=t; LT={t,px,size,side};
+  let x=AT.get(px); if(!x){x=[0,0,-1e9,-1e9,-1,-1]; AT.set(px,x)}
+  const s=side>0?1:0, r=DOMCFG.resetSec, l=x[2+s], i=TP.n-1;   // this print's number: TP.push came first
+  if((r>0&&t-l>r)||l<Math.floor(t/DAY)*DAY||(i>=ATR&&x[4+s]<ATR)) x[s]=0; x[s]+=size; x[2+s]=t; x[4+s]=i; LT={t,px,size,side};
 }
+// a replay forgets the checkpoints saved after that many prints: they were made with the other rule (they come back as you play on)
+function atCpDrop(n){if(!RP.on||!RP.cps.length) return; RP.cps=RP.cps.filter((c,i)=>!i||c.tp<=n); RP.cpk=new Set(RP.cps.map(c=>Math.round((c.t-D.day.t0)/60))); RP.cpMax=RP.cps[RP.cps.length-1].t}
+function atReset(){AT.clear(); ATR=TP.n; atCpDrop(ATR); allDirty()}
 let NOTES={}; try{NOTES=JSON.parse(localStorage.getItem('potik.notes'+PKEY)||'{}')||{}}catch(e){}
 const saveNotes=()=>{try{localStorage.setItem('potik.notes'+PKEY,JSON.stringify(NOTES))}catch(e){}};
 
@@ -1555,7 +1578,7 @@ function brkOnTrade(t,side,size,px){
   if(BRK.round&&BRK.q){const e=(px-BRK.avg)*Math.sign(BRK.q); if(e>BRK.round.mfe)BRK.round.mfe=e; if(e<BRK.round.mae)BRK.round.mae=e}
   if(!BRK.orders.length) return;
   for(const o of BRK.orders.slice()){
-    if(o.status!=='working') continue; const rem=o.qty-o.filled;
+    if(o.status!=='working'||t<o.t) continue; const rem=o.qty-o.filled;   // 17.12: a print from before the order (live prints keep their exchange time)
     if(o.type==='LMT'){
       if(o.side>0?px<o.px:px>o.px) fillOrder(o,rem,o.px,t);                                  // traded through
       else if(px===o.px&&side!==o.side){o.queue-=size; if(o.queue<0){fillOrder(o,Math.min(rem,-o.queue),o.px,t); o.queue=0}}
@@ -2170,7 +2193,7 @@ function makeTickFeed(ds){
       const sb=!this.qtReplay; if(sb&&!BK.on&&sim.t>=RP.bk0) this.book();
       for(;;){
         const g=(t10+this.g+1)/10;
-        while(this.pos<pos&&T[this.pos]<g){const k=this.pos++; sim.t=Math.max(sim.t,T[k]); addTrade(T[k],S[k],Z[k],P[k]+o)}
+        while(this.pos<pos&&T[this.pos]<g){const k=this.pos++; sim.t=Math.max(sim.t,T[k]); addTrade(T[k],S[k],Z[k],P[k]+o); if(RP.hit&&!RP.seeking){if(!sb) brHeat(); return}}   // 17.12: the pause stands on the big print itself
         if(g>t||(this.pos<this.end&&T[this.pos]<g)) break;
         this.g++; sim.t=g;
         if(BK.on) bkStep(.1); else if(sb&&g>=RP.bk0) this.book();
@@ -2298,7 +2321,7 @@ function truncateTo(i){
   const T=i*DAY+OPEN;
   cutBars(D.m1,T); cutBars(D.tk,T);
   D.days.length=Math.min(D.days.length,i); D.day=D.days[D.days.length-1]||null;
-  BIG.n=BIG.lower(T); BAG.n=BAG.lower(T); AG[0]=AG[1]=null; sim.meta=[]; HM.n=HM.lower(T); TR.n=TR.lower(T); TP.n=TP.lo=0; AT.clear(); LT=null; BK.on=false; BK.walls.length=0;
+  BIG.n=BIG.lower(T); BAG.n=BAG.lower(T); AG[0]=AG[1]=null; sim.meta=[]; HM.n=HM.lower(T); TR.n=TR.lower(T); TP.n=TP.lo=0; AT.clear(); LT=null; ATR=Infinity; BK.on=false; BK.walls.length=0;
   const st=DAYSTATE[i]; if(st){sim.p=st.p; sim.lag=st.lag; sim.act=st.act; sim.wander=st.wander; sim.anchor=st.anchor; D.last=st.last; D.lastSide=st.lastSide}
   sim.t=T; sim.reg=null; if(i>0) rewindDerived(); else clearDerived();
 }
@@ -2316,13 +2339,13 @@ function cpSave(){
 }
 // tick feeds: a checkpoint at minute m of the session; far before the start of the replay only every 10th (a step back there adds the missing ones)
 function cpAt(m){if(!RP.on||RP.cpk.has(m)||(sim.t<RP.cpFrom&&m%10)) return; RP.cpk.add(m); cpSave()}
-const atPack=()=>{const a=new Float64Array(AT.size*5); let i=0; for(const [k,v] of AT){a[i]=k; a[i+1]=v[0]; a[i+2]=v[1]; a[i+3]=v[2]; a[i+4]=v[3]; i+=5} return a};
+const atPack=()=>{const a=new Float64Array(AT.size*7); let i=0; for(const [k,v] of AT){a[i]=k; for(let j=0;j<6;j++) a[i+1+j]=v[j]; i+=7} return a};
 function cpRestore(cp){
   D.m1.length=cp.m1n; if(cp.m1) D.m1[cp.m1n-1]=cloneBar(cp.m1);
   D.tk.length=cp.tkn; if(cp.tk) D.tk[cp.tkn-1]=cloneBar(cp.tk);
   BIG.n=cp.big; BAG.n=cp.bag; AG[0]=cp.ag[0]&&{...cp.ag[0]}; AG[1]=cp.ag[1]&&{...cp.ag[1]}; HM.n=cp.hm; TR.n=cp.tr;
   TP.lo=Math.max(TP.lo,TP.n-TP.cap); TP.n=cp.tp; if(TP.lo>TP.n) TP.lo=TP.n;   // ring slots overwritten since then are not shown
-  AT.clear(); for(let i=0,a=cp.at;i<a.length;i+=5) AT.set(a[i],[a[i+1],a[i+2],a[i+3],a[i+4]]); LT=cp.lt&&{...cp.lt};
+  AT.clear(); for(let i=0,a=cp.at;i<a.length;i+=7) AT.set(a[i],Array.from(a.subarray(i+1,i+7))); LT=cp.lt&&{...cp.lt};
   Object.assign(sim,cp.sim,{reg:cp.sim.reg&&{...cp.sim.reg},meta:cp.sim.meta.map(x=>x.slice())}); RS=cp.rs; D.last=cp.last; D.lastSide=cp.lastSide;
   const b=cp.bk; BR.cur=null; BK.rec=false; BK.tb=b.tb; BK.ta=b.ta; BK.pt=b.pt; BK.on=b.on; BK.base=b.base; BK.bid=b.bid; BK.step=b.step; BK.lastSnap=b.lastSnap;
   BK.bs.fill(0); BK.ws.fill(0); BK.chg.fill(0); BK.bs.set(b.bs,b.i0); BK.ws.set(b.ws,b.i0); BK.chg.set(b.chg,b.i0); BK.walls=b.walls.map(w=>({...w}));
@@ -2360,7 +2383,7 @@ function replayBuild(i,startS,ev){
     const from=RP.poffChanged?0:keepFrom(i); RP.poffChanged=false;
     truncateTo(from); buildDays(from,i);
     RP.on=true; RP.day=i; RP.cps=[]; RP.cpk=new Set([0]); RP.cpMax=-1e9; RP.ended=false; RP.reported=false; RP.hit=null; RP.bk0=-1e9;
-    D.tkOn=true; FEED.open(i); TP.n=TP.lo=0; AT.clear(); LT=null;
+    D.tkOn=true; FEED.open(i); TP.n=TP.lo=0; AT.clear(); LT=null; ATR=Infinity;
     RP.start=i*DAY+clamp(startS,OPEN,CLOSE);
     if(FEED.run){
       RP.bk0=FEED.qtReplay?D.day.t0:bk0For(RP.start); RP.cpFrom=RP.start-900; if(RP.bk0>D.day.t0) BK.on=false;
@@ -2371,7 +2394,7 @@ function replayBuild(i,startS,ev){
 }
 // 15.12: leave a Quantower replay — rebuild from the history, add the live prints kept so far, then the ones queued meanwhile
 function qtReplayExit(){
-  const L=RP.live.day, F=RP.liveFeed; brStop(); BR.blk=[]; BR.cur=null; BR.st=''; BR.h0=BR.h1=0;
+  const L=RP.live.day, F=RP.liveFeed; brStop(); BR.blk=[]; BR.cur=null; BR.st=''; BR.h0=BR.h1=0; ATR=Infinity;
   quiet(()=>{
     const from=RP.poff?0:keepFrom(L); RP.poff=0;   // blind training shifted every price: all of it is built again
     truncateTo(from); buildDays(from,L);   // still from the replay feed: it has the live prints of a session that has ended since the page opened
@@ -3948,7 +3971,7 @@ function drawDom(P,ctx,x0,W,h,full){
   const hasB=bkHas(); if(BK.tch&&cols.some(c=>c.id==='bdelta'||c.id==='adelta')) brChg();
   const pxOf=r=>V.domC+mid-r, bid=BK.bid, ask=BK.real?BK.ask:bid+1, day=D.day, va=domVA(day), prev=D.days.length>1?D.days[D.days.length-2].close:null;
   let mxB=1,mxAt=1; const vmx={v:1,d:1}, full_orders=cols.some(c=>c.id==='orders');
-  for(let r=0;r<nR;r++){const px=pxOf(r); mxB=Math.max(mxB,bkSize(px)); const x=AT.get(px); if(x) mxAt=Math.max(mxAt,x[0],x[1]); const q=day.prof.get(px); if(q){vmx.v=Math.max(vmx.v,q[0],q[1]); vmx.d=Math.max(vmx.d,Math.abs(q[1]-q[0]))}}
+  for(let r=0;r<nR;r++){const px=pxOf(r); mxB=Math.max(mxB,bkSize(px)); const x=AT.get(px); if(x) mxAt=Math.max(mxAt,atV(x,0),atV(x,1)); const q=day.prof.get(px); if(q){vmx.v=Math.max(vmx.v,q[0],q[1]); vmx.d=Math.max(vmx.d,Math.abs(q[1]-q[0]))}}
   if(cfg.histMax>0) mxB=+cfg.histMax;
   // header (Price re-centres, @Bid / @Ask reset)
   ctx.font=`600 10.5px ${UI}`; ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -3990,8 +4013,8 @@ function drawDom(P,ctx,x0,W,h,full){
           const i=bkI(px); if(i<0||i>=BKN) break; const v=Math.round(BK.chg[i]); if(!v) break;
           ctx.fillStyle=v>0?C.lav:C.mag; ctx.textAlign='center'; ctx.fillText((v>0?'+':'')+v,cx+cw/2,yc); break}
         case 'abid': case 'aask':{
-          const x=AT.get(px), k=c.id==='abid'?0:1; if(!x||!x[k]) break;
-          const v=x[k], col=k?cfg.askCol:cfg.bidCol, hot=hotT&&LT.px===px&&(LT.side>0)===!!k;
+          const x=AT.get(px), k=c.id==='abid'?0:1, v=atV(x,k); if(!v) break;
+          const col=k?cfg.askCol:cfg.bidCol, hot=hotT&&LT.px===px&&(LT.side>0)===!!k;
           if(cfg.solid){const cl=k?cfg.buyCol:cfg.sellCol; ctx.fillStyle=hexA(cl,hot?.45:.14); ctx.fillRect(cx+1,y+1,cw-2,rh-2); ctx.fillStyle=hot?'#fff':mixHex(cl,'#ffffff',.35); ctx.font=hot?F10b:F10; ctx.textAlign=k?'left':'right'; ctx.fillText(fN(v),k?cx+4:cx+cw-4,yc); ctx.font=F10; break}
           if(cfg.hist){ctx.fillStyle=hexA(col,hot?.9:.5); ctx.fillRect(cx+2,y+2,Math.max(2,v/mxAt*(cw-4)),rh-4)}
           ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.fillText(fN(v),cx+4,yc); break}
@@ -5859,7 +5882,7 @@ function openDomSettings(){
       const f=el_('div','fields'); body.appendChild(f); buildFields(f,DOM_FIELDS,DOMCFG,()=>{saveDom(); domVAc=null; allDirty()});
       const row=el_('div','dact'), b1=el_('button','btn2','Reset @Bid / @Ask now'), b2=el_('button','btn2 danger','Clear all notes'), b3=el_('button','btn2','Reset to defaults');
       b1.type=b2.type=b3.type='button';
-      b1.addEventListener('click',()=>{AT.clear(); allDirty(); b1.textContent='@Bid / @Ask reset'});
+      b1.addEventListener('click',()=>{atReset(); b1.textContent='@Bid / @Ask reset'});
       b2.disabled=!Object.keys(NOTES).length; b2.addEventListener('click',()=>{NOTES={}; saveNotes(); allDirty(); render()});
       b3.addEventListener('click',()=>{DOMCFG=DOM_DEF(); saveDom(); domVAc=null; allDirty(); render()});
       row.append(b1,b2,b3); body.appendChild(row);
@@ -6802,6 +6825,7 @@ function wsNorm(x){
   const ty=String(x.type||x.ev||(x.bids||x.asks?'book':x.bid!=null&&x.price==null?'quote':'trade')).toLowerCase();
   if(ty.startsWith('t')){const price=+(x.price??x.p??x.last), size=+(x.size??x.s??x.q??x.qty??1); if(!(price>0)) return null; return {type:'trade',ms,price,size:Math.max(1,Math.round(size||1)),sd:sideOf(x.side??x.aggressor)}}
   if(ty.startsWith('q')) return +x.bid>0&&+x.ask>0?{type:'quote',ms,bid:+x.bid,ask:+x.ask,bs:+(x.bidSize??x.bs??0),as:+(x.askSize??x.as??0)}:null;
+  if(ty==='bookd') return {type:'bookd',ms,full:!!x.full,b:Array.isArray(x.b)?x.b:[],a:Array.isArray(x.a)?x.a:[]};   // 17.12: the changes of the book (PotikBridge, subscribe with book:2)
   if(ty.startsWith('b')||ty==='depth') return {type:'book',ms,bids:Array.isArray(x.bids)?x.bids:[],asks:Array.isArray(x.asks)?x.asks:[]};
   return null;
 }
@@ -6828,7 +6852,7 @@ function wsCut(chunks){
 function makeWsFeed(url,sub,opt){
   opt=opt||{};
   const F={kind:'ws',real:true,live:true,name:opt.qt?'Quantower':'WebSocket',qt:!!opt.qt,url,status:'connecting',q:[],first:null,dnum:0,live:false,book:false,ws:null,bid:0,ask:0,lastPx:0,lastSd:1,wall:0,n:0,
-    H:null,hello:null,chunks:[],histN:0,qc:opt.qc||null,LB:{T:[],P:[],Z:[],S:[]},
+    H:null,hello:null,chunks:[],histN:0,qc:opt.qc||null,LB:{T:[],P:[],Z:[],S:[]},off:0,offs:[],offNew:false,lt:0,bm:new Map(),am:new Map(),
     close(){try{this.ws&&this.ws.close()}catch(e){}},
     // a past session from the tick history (sessions without history stay empty)
     history(i){const H=this.H; openSession(i); if(H&&i<H.dnum.length){const a=H.dayA[i], b=H.dayA[i+1]; for(let k=a;k<b;k++) addTrade(H.T[k],H.S[k],H.Z[k],H.P[k])} sim.t=i*DAY+CLOSE},
@@ -6846,14 +6870,21 @@ function makeWsFeed(url,sub,opt){
       this.live=true; this.wall=performance.now();
     },
     // apply queued messages in arrival order; the clock keeps running between prints
+    // 17.12: Quantower — a print gets its exchange time (r.ms, never before the print before it), not the time it came; the clock runs on the
+    // computer's clock moved by the usual gap between a print's exchange time and its arrival (the median of the last 101 prints, this.off),
+    // so it shows the time of what is on the screen and never goes back; a quote / book is put on that clock (its own time from a newer bridge)
     drain(){
-      const q=this.q; this.q=[]; let k=0; const h0=this.H?this.H.lastMs:0;
+      const q=this.q; this.q=[]; let k=0; const h0=this.H?this.H.lastMs:0, qt=this.qt;
       for(const r of q){
         if(r.type==='trade'&&r.ms<h0) continue;   // already in the history
-        const sh=exSec(r.ms)+TOFF, dn=Math.floor(sh/DAY), s=sh-dn*DAY, cur=Math.round(CAL[CAL.length-1].getTime()/864e5);
+        const ms=qt&&r.type!=='trade'&&!r.own&&r.rcv?r.rcv+this.off:r.ms;
+        const sh=exSec(ms)+TOFF, dn=Math.floor(sh/DAY), s=sh-dn*DAY, cur=Math.round(CAL[CAL.length-1].getTime()/864e5);
         if(dn<cur||s<OPEN||s>=CLOSE) continue;
         if(dn>cur){CAL.push(new Date(dn*864e5)); BRK.dayBal=ACC.balance; openSession(CAL.length-1)}
-        const t=Math.max(sim.t,(CAL.length-1)*DAY+s); sim.t=t;
+        let t;
+        if(qt&&r.type==='trade'){t=Math.max((CAL.length-1)*DAY+s,this.lt,sim.t-30); this.lt=t; if(t>sim.t) sim.t=t;
+          if(r.rcv){this.offs.push(r.ms-r.rcv); if(this.offs.length>101) this.offs.shift(); this.offNew=true}}
+        else{t=Math.max(sim.t,(CAL.length-1)*DAY+s); sim.t=t}
         if(r.type==='trade'){
           const px=Math.round(r.price/TICK);
           let sd=r.sd; if(!sd&&this.ask&&this.bid) sd=px>=this.ask?1:px<=this.bid?-1:0; if(!sd) sd=px>this.lastPx?1:px<this.lastPx?-1:this.lastSd;
@@ -6866,6 +6897,12 @@ function makeWsFeed(url,sub,opt){
           else if(BK.real) BK.ask=this.ask;
           if(!this.book){bkMoveTo(this.bid); if(BK.real) BK.ask=this.ask; if(r.bs) BK.bs[bkI(this.bid)]=r.bs; if(r.as) BK.bs[bkI(this.ask)]=r.as}
         }else{
+          if(r.type==='bookd'){   // 17.12: apply the changes, then the whole book as below
+            if(r.full){this.bm.clear(); this.am.clear()}
+            for(const [M,x] of [[this.bm,r.b],[this.am,r.a]]) for(const [p,z] of x){const i=Math.round(+p/TICK); if(+z>0) M.set(i,+z); else M.delete(i)}
+            r.bids=[...this.bm].sort((x,y)=>y[0]-x[0]).map(([i,z])=>[i*TICK,z]); r.asks=[...this.am].sort((x,y)=>x[0]-y[0]).map(([i,z])=>[i*TICK,z]);
+            if(!r.bids.length||!r.asks.length){k++; continue}
+          }
           this.book=true; const b=r.bids.length?Math.round(+r.bids[0][0]/TICK):BK.bid;
           if(Math.abs(b-(BK.base+BKN/2))>BKN/4){BK.base=b-BKN/2; BK.bs.fill(0); BK.ws.fill(0); BK.chg.fill(0)}
           BK.bid=b; BK.walls.length=0; const i0=Math.max(0,bkI(b-BKL)), i1=Math.min(BKN,bkI(b+BKL+2)); BK.bs.fill(0,i0,i1); BK.ws.fill(0,i0,i1);
@@ -6876,8 +6913,9 @@ function makeWsFeed(url,sub,opt){
         }
         k++;
       }
+      if(this.offNew){this.offNew=false; const a=this.offs.slice().sort((x,y)=>x-y); this.off=a[a.length>>1]}
       const now=performance.now(), dt=Math.min(2,(now-this.wall)/1000); this.wall=now;
-      const sh=exSec(Date.now())+TOFF, dn=Math.floor(sh/DAY), s=sh-dn*DAY, cur=Math.round(CAL[CAL.length-1].getTime()/864e5);
+      const sh=exSec(Date.now()+(qt?this.off:0))+TOFF, dn=Math.floor(sh/DAY), s=sh-dn*DAY, cur=Math.round(CAL[CAL.length-1].getTime()/864e5);
       if(dn===cur&&s>=OPEN&&s<CLOSE){const t=(CAL.length-1)*DAY+s; if(t>sim.t){sim.t=t; k++}}
       if(BK.on&&dt>0){if(this.book){if(bkHas()&&sim.t-BK.lastSnap>=1){BK.lastSnap=sim.t; HM.push()}} else bkStep(dt)}
       return k>0;
@@ -6926,7 +6964,7 @@ function makeWsFeed(url,sub,opt){
           continue;
         }
       }
-      const r=wsNorm(x); if(!r) continue;
+      const r=wsNorm(x); if(!r) continue; r.rcv=Date.now(); r.own=(x.t??x.ts??x.time)!=null;
       if(!F.first){if(r.type!=='trade') continue; const sh=exSec(r.ms)+TOFF, s=sh-Math.floor(sh/DAY)*DAY; if(s<OPEN||s>=CLOSE) continue; F.first=r; F.dnum=Math.floor(sh/DAY); done(true)}
       F.q.push(r)}
   };
@@ -7458,7 +7496,8 @@ async function startReplayAt(T,opt){
   const i=opt.day!=null?opt.day:clamp(Math.floor((T-1e-6)/DAY),0,CAL.length-1), s=clamp(T-i*DAY,OPEN+(opt.ev?0:60),CLOSE);
   closeDialog();
   if(RP.on&&FEED.run&&i===RP.day&&!RP.poff){   // the same session again: nothing to build
-    const t=i*DAY+s; rpGo(FEED.lb(t),t); if(opt.ev) quiet(()=>rpToBar(opt.ev)); RP.start=sim.t; RP.sp=FEED.pos; RP.hit=null; RP.blind=false; RP.big=opt.big||0; rpMark();
+    const t=i*DAY+s; if(ATR!==Infinity){atCpDrop(ATR); ATR=Infinity}   // a new start: @Bid / @Ask as if the page had opened there
+    rpGo(FEED.lb(t),t); if(opt.ev) quiet(()=>rpToBar(opt.ev)); RP.start=sim.t; RP.sp=FEED.pos; RP.hit=null; RP.blind=false; RP.big=opt.big||0; rpMark();
   }else{
     RP.wait=true; await busy(LANG==='uk'?'Готую відмотку…':'Building the replay…');
     try{
@@ -7760,7 +7799,7 @@ const UK={
 "Price crosses":"Ціна перетинає","Big print":"Великий принт","Tape speed":"Швидкість стрічки","Stacked imbalance (1-minute bar)":"Стековий дисбаланс (1-хв бар)","Drawn line":"Намальована лінія","Active":"Активний","Off":"Вимкнено",
 "Session":"Сесія","Start at (New York time)":"Почати о (час Нью-Йорка)","Blind training":"Сліпе тренування","Pause on prints of at least (0 = off)":"Пауза на угоді від (0 = вимк.)","Start replay":"Почати повтор","Exit replay":"Вийти з повтору",
 "Replay: click, then click the bar to start from (like TradingView)":"Повтор: натисни, потім клікни свічку, з якої почати (як у TradingView)","Pick another start on the chart":"Вибрати інший старт на графіку","One step back":"Крок назад","One step forward":"Крок вперед",
-"Step":"Крок","Step size":"Розмір кроку","Speed":"Швидкість","1 bar":"1 бар","1 min":"1 хв","5 min":"5 хв","15 min":"15 хв","30 min":"30 хв","1 hour":"1 год","Pause on prints ≥":"Пауза на угоді ≥",
+"Step":"Крок","Step size":"Розмір кроку","Speed":"Швидкість","Playback speed":"Швидкість відтворення","1 bar":"1 бар","1 min":"1 хв","5 min":"5 хв","15 min":"15 хв","30 min":"30 хв","1 hour":"1 год","Pause on prints ≥":"Пауза на угоді ≥",
 "Report":"Звіт","Session…":"Сесія…","Back to where the replay started":"До початку повтору","Back 5 minutes":"Назад на 5 хвилин","Forward 5 minutes":"Вперед на 5 хвилин","One bar back (active chart)":"На бар назад (активний графік)","One bar forward (active chart)":"На бар вперед (активний графік)",
 "Session time":"Час сесії","Print size":"Розмір угоди","Pause the replay when a single print is at least this size":"Пауза повтору, коли одна угода не менша за цей розмір","Blind session":"Сліпа сесія",
 "Your trading":"Ваша торгівля","The session":"Сесія","Copy summary":"Копіювати підсумок","Replay this session again":"Повторити цю сесію ще раз","Next session":"Наступна сесія","Another blind session":"Ще одна сліпа сесія",
@@ -8295,7 +8334,7 @@ function domRecentre(P){P.V.domC=D.last; P.V.domHold=false; P.dirty=true}
 function openDomMenu(P,cx,cy){showMenu([
   {icon:'gear',label:'DOM settings…',act:openDomSettings},
   {icon:'auto',label:'Re-centre',kbd:'Dbl-click',act:()=>domRecentre(P)},
-  {icon:'undo',label:'Reset @Bid / @Ask',act:()=>{AT.clear(); allDirty()}},
+  {icon:'undo',label:'Reset @Bid / @Ask',act:atReset},
   {sep:1},
   {icon:'trash',label:'Clear all notes',danger:true,disabled:!Object.keys(NOTES).length,act:()=>{NOTES={}; saveNotes(); allDirty()}},
 ],cx,cy)}
@@ -8315,7 +8354,7 @@ function domClick(P,p,defer){   // defer: a trade click is not placed here but r
   const g=P.V.dg;
   if(g&&g.back&&p.x>=g.back[0]&&p.x<=g.back[2]&&p.y>=g.back[1]&&p.y<=g.back[3]){domRecentre(P); return} if(g&&!g.full&&p.y<g.hd&&p.x>=g.x0+g.W-20&&P.S.view==='chart'){P.S.dom=false; const b=P.el.querySelector('.dom'); if(b) b.setAttribute('aria-pressed',false); P.dirty=true; saveLayout(); toast('DOM hidden · right click on the chart → “DOM beside the chart” brings it back','info'); return}
   const h=domHit(P,p); if(!h) return;
-  if(h.hdr){if(h.col==='price') domRecentre(P); else if(h.col==='abid'||h.col==='aask'){AT.clear(); allDirty()} return}
+  if(h.hdr){if(h.col==='price') domRecentre(P); else if(h.col==='abid'||h.col==='aask') atReset(); return}
   if(h.col==='notes') setTimeout(()=>editNote(P,h),30);   // after the click, so focus stays in the field
   else if(h.col==='orders'){const os=BRK.orders.filter(o=>o.px===h.px); os.forEach(o=>cancelOrder(o.id,true)); if(os.length){brkChanged(); toast(`Cancelled ${os.length} order${os.length>1?'s':''} at ${fP(h.px)}`,'info')}}
   else if(ACC.clickTrade&&!ACC.dblClick&&(h.col==='bid'||h.col==='ask')){if(defer) return 'trade'; domTrade(h.col==='bid'?1:-1,h.px)}
@@ -9020,7 +9059,9 @@ buildToolbar();
 requestAnimationFrame(()=>setTbMode(TB_MODE));
 new ResizeObserver(()=>{if(TB_MODE==='float') placeBar(parseFloat(dt.style.left)||0,parseFloat(dt.style.top)||40); applyLayout(); allDirty()}).observe(ws);
 $('#pp').addEventListener('click',()=>{if(RP.on&&RP.ended&&!G.playing){openReport(); return} setPlaying(!G.playing)});
-$('#spd').addEventListener('change',e=>{G.speed=+e.target.value});
+// 17.12: the speed is chosen in the header or on the replay bar (like TradingView), both show the same value
+function setSpeed(v){v=+v||1; G.speed=v; for(const id of ['#spd','#rspd']){const e=$(id); if(e&&+e.value!==v) e.value=String(v)}}
+$('#spd').addEventListener('change',e=>setSpeed(e.target.value)); $('#rspd').addEventListener('change',e=>setSpeed(e.target.value));
 $('#datab').addEventListener('click',openDataDialog);
 $('#setb').addEventListener('click',()=>openSettings(active));
 $('#clrb').addEventListener('click',openColors);
