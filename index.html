@@ -1471,6 +1471,9 @@ let ALERTS=[]; try{const a=JSON.parse(localStorage.getItem('potik.alerts.v1')||'
 const saveAlerts=()=>{try{localStorage.setItem('potik.alerts.v1',JSON.stringify(ALERTS))}catch(e){}};
 const ALOG=[];
 const BRK={on:false,q:0,avg:0,orders:[],hist:[],fills:[],brk:[],nid:1,round:null,dayBal:0,ver:0};
+// P&L · одиниці: усі ціни всередині Потоку (D.last, BRK.avg, f.px, o.px) зберігаються в ТІКАХ (ціна / TICK),
+// тому різниця цін = к-сть тіків, а $ = тіки × usdTick() × контракти (MNQ: тік 0.25 = $0.50, NQ: $5).
+// Головні розрахунки P&L терміналу: posPnl() (відкрита позиція), roundTrips() (закриті угоди), renderTerm() (показ).
 const usdTick=()=>INS.usd;   // $ per tick of the instrument
 const bestBid=()=>{brSync(); return BK.bid}, bestAsk=()=>{if(LV.mode!=='qt'&&BK.real){brSync(); return BK.ask} return LV.mode==='qt'&&FEED.qt&&FEED.ask>BK.bid&&FEED.ask-BK.bid<50?FEED.ask:BK.bid+1};   // live: the real ask from the Quantower feed when it has one
 const sideTxt=s=>s>0?'Buy':'Sell';
@@ -1499,6 +1502,8 @@ function fillOrder(o,k,px,t){
   }
   k=Math.min(k,o.qty-o.filled); if(k<=0) return;
   o.avgFill=(o.avgFill*o.filled+px*k)/(o.filled+k); o.filled+=k;
+  // P&L симулятора: комісія = ACC.commission ($ / контракт / сторона, налаштування рахунку, за замовч. 2.25) × k контрактів цього філу;
+  // знімається з балансу одразу на кожному філі (і на вході, і на виході). Gross рахує applyFill нижче.
   const comm=ACC.commission*k; ACC.balance-=comm;
   const q0=BRK.q, opened=q0&&Math.sign(q0)!==o.side?Math.max(0,k-Math.abs(q0)):k;   // 13.12: an entry that reverses a position brackets only the new part
   const pnl=applyFill(o.side,k,px,t,comm);
@@ -1511,6 +1516,15 @@ function fillOrder(o,k,px,t){
   saveAcc(); brkChanged();
 }
 // position, realized P&L and the round trip (entry → flat) that becomes a journal row
+// P&L симулятора (BRK, режим не Quantower). s = +1 купівля / −1 продаж, k контрактів, px у тіках, comm = $ комісії цього філу.
+//  • філ у бік позиції (або з нуля): BRK.avg = середньозважена ціна входу, P&L = 0;
+//  • філ проти позиції закриває c = min(k, |q|) контрактів: gross $ = (px − BRK.avg) × sign(q) × c × usdTick()
+//    (sign(q) робить напрям: лонг заробляє на рості, шорт на падінні); gross одразу йде в ACC.balance (комісія вже знята у fillOrder);
+//  • часткові виходи: avg не змінюється, кожен вихід додає свій gross у BRK.round; комісія ділиться пропорційно c/k;
+//  • розворот (k > |q|): решта k − c відкриває нову позицію за px і нову угоду (BRK.round) зі своєю часткою комісії;
+//  • коли позиція = 0, угода йде в JOURNAL симулятора: pnl = gross, comm = сума комісій усіх філів, net = pnl − comm,
+//    entry / exit = середні ціни входу / виходу (тіки), ticks = (exit − entry) × side, qty = максимальний розмір позиції.
+// Історія угод у терміналі рахується НЕ звідси, а з філів через roundTrips() (див. там).
 function applyFill(s,k,px,t,comm){
   const q=BRK.q; let pnl=0;
   const rin=(kk,c)=>{if(!BRK.round) BRK.round={side:s,t0:t,inQ:0,inCost:0,outQ:0,outCost:0,pnl:0,comm:0,mae:0,mfe:0,maxQ:0}; const r=BRK.round; r.inQ+=kk; r.inCost+=px*kk; r.comm+=c; r.maxQ=Math.max(r.maxQ,Math.abs(BRK.q))};
@@ -1520,7 +1534,10 @@ function applyFill(s,k,px,t,comm){
   if(BRK.q===0){
     if(r){const e=r.inCost/r.inQ, x=r.outCost/r.outQ;
       JOURNAL.push({id:Date.now()+'-'+BRK.nid,side:r.side,qty:r.maxQ,entry:e,exit:x,t0:r.t0,t1:t,ticks:(x-e)*r.side,pnl:r.pnl,comm:r.comm,net:r.pnl-r.comm,mae:r.mae,mfe:r.mfe,contract:SYM,date:RP.blind?'blind':realDate(r.t0),rp:RP.on?RP.id:null,blind:RP.blind||undefined});
-      saveJournal()}
+      saveJournal();
+      // 17.12 (user: «угода не потрапила в журнал» — it was a simulator trade): the trading journal takes only Quantower trades, say so
+      if(!RP.on){jlog('potik: SIMULATOR trade closed — not for the trading journal (only Quantower trades go there)',{side:r.side,qty:r.maxQ,entry:+(e*TICK).toFixed(2),exit:+(x*TICK).toFixed(2),pnl:r.pnl,contract:SYM});
+        if(DCFG.src==='qt') toast(lvT('Simulator trade: it does not go to the trading journal (only Quantower trades do)','Угода симулятора: у журнал угод не йде (туди йдуть лише угоди Quantower)'),'info')}}
     BRK.round=null; BRK.avg=0;
   }
   const rest=k-c; if(rest>0){BRK.avg=px; BRK.q=s*rest; rin(rest,comm*rest/k)}
@@ -1890,6 +1907,19 @@ const saveLive=()=>{try{localStorage.setItem('potik.live.v1',JSON.stringify({mod
 const liveMode=()=>LV.mode==='qt';
 const lvU=()=>typeof LANG!=='undefined'&&LANG==='uk';
 const lvT=(en,uk)=>lvU()?uk:en;
+// 17.12 (journal bug): every step of the auto-journal is logged — «[JRN] …» in the console, and through PotikBridge
+// ({type:'jlog'}) into Documents\Potik\journal-inbox\_log\journal-<date>.log next to the bridge's own steps.
+// Lines wait here (up to 200) while no socket to the bridge is open. An older bridge ignores these messages.
+const JLOG_Q=[];
+function jlog(step,o){
+  let line=String(step); if(o!=null) try{line+=' '+(typeof o==='string'?o:JSON.stringify(o))}catch(e){}
+  try{console.log('[JRN] '+line)}catch(e){}
+  JLOG_Q.push(line); if(JLOG_Q.length>200) JLOG_Q.shift(); jlogFlush();
+}
+function jlogFlush(){
+  let w=null; try{w=LV.ws&&LV.ws.readyState===1?LV.ws:(FEED&&FEED.qt&&FEED.ws&&FEED.ws.readyState===1?FEED.ws:null)}catch(e){}
+  while(w&&JLOG_Q.length){const m=JLOG_Q.shift(); try{w.send(JSON.stringify({type:'jlog',t:Date.now(),msg:m.slice(0,900)}))}catch(e){JLOG_Q.unshift(m); return}}
+}
 const lvAccs=()=>(LV.state&&LV.state.accounts)||[];
 const lvAcc=()=>lvAccs().find(a=>a.id===LV.acc)||null;
 // why an order cannot go to Quantower right now (null = it can)
@@ -1920,7 +1950,7 @@ function lvConnect(){
   if(IN_CLAUDE||DCFG.src!=='qt'){LV.st='off'; brkChanged(); return}
   let w; try{w=new WebSocket(QT_URL())}catch(e){LV.st='down'; lvRetry(); return}
   LV.ws=w; LV.st='connecting'; brkChanged();
-  w.onopen=()=>{LV.st='up'; LV.snap=null; LV.seen=Date.now(); w.send(JSON.stringify({type:'trading',symbol:DCFG.sym})); brkChanged(); termDirty()};   // a fresh snapshot comes after the subscription; the old one is never reused
+  w.onopen=()=>{LV.st='up'; LV.snap=null; LV.seen=Date.now(); w.send(JSON.stringify({type:'trading',symbol:DCFG.sym})); jlog('potik: terminal connected to PotikBridge (Quantower mode)',{sym:DCFG.sym,acc:LV.acc}); brkChanged(); termDirty()};   // a fresh snapshot comes after the subscription; the old one is never reused
   w.onmessage=e=>{let x; try{x=JSON.parse(e.data)}catch(_){return} LV.seen=Date.now(); lvMsg(x)};
   w.onclose=()=>{if(LV.ws!==w) return; LV.ws=null; LV.st='down'; LV.state=null; LV.seen=0; const inflight=LV.pend.size; for(const [,p] of LV.pend){clearTimeout(p.tm); p.done&&p.done(false)} LV.pend.clear();
     // 13.12: a request sent just before the drop may or may not have reached Quantower; it is never sent again by itself
@@ -1947,7 +1977,11 @@ function lvMsg(x){
     if(p&&p.done) p.done(!!x.ok); termDirty(); return;
   }
   if(x.type==='fill'){
-    if(x.acc!==LV.acc) return;
+    if(x.acc!==LV.acc){jlog('potik: fill IGNORED — another account than the one chosen in the terminal',{acc:x.acc,chosen:LV.acc,side:x.side,qty:x.qty,price:x.price}); return}
+    jlog('potik: fill received',{acc:x.acc,sym:DCFG.sym,side:x.side,qty:x.qty,price:x.price,t:x.t,order:x.order});
+    // P&L живої угоди: філ Quantower → LV.fills (= BRK.fills у режимі Quantower). Ціна переводиться в тіки (price / TICK);
+    // pnl = GrossPnl філу від Quantower (без комісії, для мітки на графіку), comm = 0 — комісію додає пізніше термінал / журнал
+    // як tripComm() = jrnComm() × (inQ + outQ) — усі проторговані контракти угоди (див. roundTrips() і renderTerm()).
     const px=Math.round(x.price/TICK), t=Math.max(0,sim.t-Math.max(0,(Date.now()-(+x.t||Date.now()))/1000));
     LV.fills.push({t,ms:+x.t||Date.now(),sym:DCFG.sym,acc:x.acc,side:x.side,qty:x.qty,px,id:0,type:'',role:'',pnl:x.pnl||0,comm:0}); if(LV.fills.length>3000) LV.fills.shift(); saveFills(); setTimeout(jrnScan,0);
     toast(`${x.side>0?lvT('Bought','Куплено'):lvT('Sold','Продано')} ${x.qty} @ ${fP(px)} · Quantower`,x.side>0?'buy':'sell'); beep(x.side>0?660:520);
@@ -1971,6 +2005,8 @@ function lvSync(){
   const keep=new Set(seen.map(o=>o.id)); for(const id of [...LV.objs.keys()]) if(!keep.has(id)) LV.objs.delete(id);
   if(LV.ids.size>300) for(const [k,v] of [...LV.ids]) if(!keep.has(v)) LV.ids.delete(k);   // ids of orders that are long gone
   BRK.orders=seen;
+  // P&L відкритої живої позиції: з позицій Quantower цього рахунку. BRK.q = Σ side × qty (знак = напрям),
+  // BRK.avg = середньозважена OpenPrice (у тіках), LV.pnl = Σ GrossPnL від Quantower ($, без комісії) — його показує термінал.
   let q=0, cost=0, pnl=0;
   if(s&&acc) for(const p of s.positions||[]){if(p.acc!==acc) continue; q+=p.side*p.qty; cost+=(p.open||0)*p.qty; pnl+=p.pnl||0}
   const n=Math.abs(q); BRK.q=Math.round(q); BRK.avg=n?cost/n/TICK:0; LV.pnl=pnl;
@@ -3382,9 +3418,11 @@ function drawChart(P,ctx,w,h){
   const rsiOn=I.rsi.on, R_=rsiOn?rsiArr(B,Math.max(2,+I.rsi.period)):null;
   const sot=I.sot.on?sotCalc(B,i0,i1,last,I.sot,secPB):null, sotPaint=sot&&I.sot.paint;
   const colOf=i=>sotPaint&&sot.hi(i)?I.sot.hiCol:rsiOn?mix(I.rsi.low,I.rsi.high,clamp((R_[i]-30)/40,0,1)):(B[i].c>=B[i].o?pr.up:pr.down);
+  let fpEdge=null, fpRt=1;   // right edge of each bar's Deepchart delta column (Big Trades hang off it), footprint row size in ticks
   if(fp||fpLod){
     const auto=[1,2,4,8,16,32].find(r=>r*tp>=(fp?13:3))||64, rt=F.rows==='auto'?auto:fp?Math.max(1,+F.rows||1):Math.max(+F.rows||1,auto);
-    for(let i=i0;i<=i1;i++) foot(ctx,B[i],fpAnalyze(B[i],F,fpSg,i<last?B[i+1].t0:Infinity),xOf(i),bw,yOf,tp,pH,rt,colOf(i),F,fpLod);
+    fpRt=rt; if(fp) fpEdge=[];
+    for(let i=i0;i<=i1;i++){const e=foot(ctx,B[i],fpAnalyze(B[i],F,fpSg,i<last?B[i+1].t0:Infinity),xOf(i),bw,yOf,tp,pH,rt,colOf(i),F,fpLod); if(fpEdge&&e!=null) fpEdge[i]=e}
   }else{
     // bar styles: candle, hollow, OHLC, line, area, Heikin Ashi, none (footprint only)
     const sty=pr.style||'candle', body=Math.max(1,Math.min(bw*.62,bw-1));
@@ -3438,7 +3476,26 @@ function drawChart(P,ctx,w,h){
     if(vis.length>300){vis.sort((p,q)=>q.sz-p.sz); vis.length=300}
     vis.sort((p,q)=>p.sz-q.sz);
     const mx=vis.length?vis[vis.length-1].sz:1, fancy=vis.length<=150, labs=[];
+    // 18.12 bars drawn as the narrow Deepchart delta column: the trades sit in the bar's footprint rows, off the column's right edge
+    // as the usual bubbles, one row tall, centred on one line just right of the column. Biggest first, nearest the column.
+    const fpB=fpEdge?vis.filter(v=>fpEdge[v.bi]!=null):[];
+    if(fpB.length){
+      const rh=fpRt*tp, cur=new Map(), rE=Math.min(rMax,Math.max(2.5,rh/2-.5));
+      for(const v of fpB.slice().sort((p,q)=>q.sz-p.sz)){
+        const ry=Math.floor(Math.round(v.px)/fpRt)*fpRt, y=yOf(ry+(fpRt-1)/2); if(y<-rh||y>pH+rh) continue;
+        const key=v.bi+'|'+ry, xs=cur.get(key)??fpEdge[v.bi]+2, col=v.sd>0?Q.buy:Q.sell, k=Math.sqrt(v.sz/mx);
+        const r=Math.min(rE,rMin+(rMax-rMin)*k), x=xs+(cur.has(key)?r:rE);   // one row tall, centred on one line off the column
+        if(Q.sweep&&v.hi>v.lo){ctx.fillStyle=hexA(col,Math.min(1,op+.2)); ctx.fillRect(Math.round(x)-.5,yOf(v.hi),1,Math.max(1,(v.hi-v.lo)*tp))}
+        if(fancy){const g=ctx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r); g.addColorStop(0,hexA(mixHex(col,'#ffffff',.45),Math.min(1,op+.2))); g.addColorStop(1,hexA(col,op*.8)); ctx.fillStyle=g}
+        else ctx.fillStyle=hexA(col,op*.85);
+        if(Q.glow&&fancy&&bw>=4){ctx.shadowColor=hexA(col,op*.7); ctx.shadowBlur=r*.5}
+        ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill(); ctx.shadowBlur=0; V.g.bigs.push([x,y,r,v]);
+        if(Q.labels&&r>=8) labs.push({x,y,r,v});
+        cur.set(key,x+r+1.5);
+      }
+    }
     for(const v of vis){
+      if(fpB.length&&fpEdge[v.bi]!=null) continue;
       const x=xOf(v.bi), y=yOf(v.px), r=rMin+(rMax-rMin)*Math.sqrt(v.sz/mx);
       if(y<-r||y>pH+r) continue;
       const col=v.sd>0?Q.buy:Q.sell;
@@ -3758,13 +3815,42 @@ function fpPocMark(ctx,F,x,y,w,rh){
   if(st==='mark'){ctx.fillStyle=c; ctx.fillRect(Math.round(x)+1,y+1,3,rh-2); ctx.fillRect(Math.round(x+w)-4,y+1,3,rh-2); return}
   if(st==='spot'&&F.pocFill){ctx.fillStyle=hexA(c,(+F.pocOp||16)/100*.6); ctx.fillRect(x+w*.22,y,w*.56,rh)}
 }
+/* 18.12 (user: «принти стоять збоку свічки, і коли там багато обʼєму — колір росте», як у Deepchart). Delta with Cell background → Glow:
+   a narrow column of numbers right next to the candle, left-aligned, coloured by side (F.buy / F.sell), no imbalance edge marks.
+   18.12 v5 (user picked «B — смужка»: мало обʼєму — трішки, немає — нічого, багато — заповнено). Each row fills left → right like a progress
+   bar, width ∝ t = |delta of the row| (the printed number) / the bar's biggest |delta|; its colour deepens with t.
+   18.12 v6 (user: «коли мало обʼєму — не пустота, просто трішки кольору; без границь, тільки рівна охайна вливка»): every row with
+   delta ≠ 0 gets at least FPD_BMIN px at alpha FPD_BLO, then width and alpha grow linearly with t (no cut-off, no jump); delta 0 — no fill.
+   No frames in this look (no POC box): plain fills, square left edges on one line, equal rows with a 1 px gap.
+   The column is the widest number + FPD_RUN px of runway, so the bars have room past the digits (same width for every row of a bar).
+   Text: side tint on the bare cell → near white by how much of the number the bar covers. */
+const FPD_PAD=4, FPD_RUN=11;                  // FPD_RUN: extra column width for the bars
+const FPD_BLO=.2, FPD_BMIN=FPD_PAD;           // the smallest non-zero row: a FPD_BMIN px tint at alpha FPD_BLO (deepens to hi at max)
+function fpDeepW(ctx,R,F,fs){ctx.font=`600 ${fs}px ${MONO}`; return Math.ceil(ctx.measureText('-'+fN(R.md)).width)+FPD_PAD*2+FPD_RUN}
+// paints the bar; returns {on: text colour over the bar, off: text colour on the bare cell, xe: right edge of the bar}
+function fpDeep(ctx,F,R,r,x,y,w,rh){
+  const d=r.a-r.b, x0=Math.round(x), x1=Math.round(x+w), y0=Math.round(y), y1=Math.max(y0+1,Math.round(y+rh)-(rh>=6?1:0));
+  if(!d) return null;
+  const t=Math.min(1,Math.abs(d)/R.md), hi=clamp((+(F.glowOp??70))/100+.1,.5,.9), col=d>0?F.buy:F.sell, off=mixHex(col,'#ffffff',.35);
+  const bw=Math.min(x1-x0,Math.round(FPD_BMIN+(x1-x0-FPD_BMIN)*t)), xe=x0+bw;
+  ctx.fillStyle=hexA(col,FPD_BLO+(hi-FPD_BLO)*t); ctx.fillRect(x0,y0,bw,y1-y0);
+  return {on:mixHex(col,'#ffffff',.88),off,xe};
+}
+// delta text in the Deepchart column: side tint → the fill's text colour by how much of the number the fill covers
+function fpDeepTxt(ctx,L,s,tx,yc,col){
+  if(!col&&L){const tw=ctx.measureText(s).width||1; col=mixHex(L.off,L.on,clamp((L.xe-tx)/tw,0,1))}
+  ctx.fillStyle=col||C.muted; ctx.fillText(s,tx,yc+.5);
+}
 // one footprint column in the given mode
 function fpCol(ctx,mode,R,x,w,yT,rh,pH,F,txt,fs){
   const BU=F.buy, SE=F.sell, h=Math.max(1,rh-1), hb=Math.max(1,rh-2);
   const shade=mode==='bidask'||mode==='delta'||mode==='volume'||mode==='trades'?F.shade:'none';
-  const BUt=mixHex(BU,'#ffffff',.35), SEt=mixHex(SE,'#ffffff',.35), sp=FP_SEP[F.sep]??'x';
+  const BUt=mixHex(BU,'#ffffff',.35), SEt=mixHex(SE,'#ffffff',.35), sp=FP_SEP[F.sep]??'x', deep=mode==='delta'&&shade==='glow';
+  // Deepchart look: the column is the widest number + the bar runway, no wider
+  // (narrow zoom: the bar runway goes first, then the font shrinks)
+  if(deep){x=Math.round(x); const dw=fpDeepW(ctx,R,F,fs), tw=dw-FPD_PAD*2-FPD_RUN; if(dw<=w) w=dw; else if(txt&&w<tw+FPD_PAD*2){fs=fs*Math.max(.1,w-FPD_PAD*2)/tw; if(fs<6.5) txt=false}}
   // shrink the font until the widest number fits the column; below 6.5px numbers are dropped
-  if(txt&&mode!=='profile'&&mode!=='ladder'&&mode!=='split'&&mode!=='cells'){
+  if(txt&&!deep&&mode!=='profile'&&mode!=='ladder'&&mode!=='split'&&mode!=='cells'){
     ctx.font=`500 ${fs}px ${MONO}`;
     const need=mode==='bidask'?ctx.measureText(fN(R.ms)+(sp?' '+sp+' ':'  ')+fN(R.ms)).width:mode==='trades'?ctx.measureText(fN(R.mt)).width:ctx.measureText('+'+fN(R.mx)).width;
     if(need>w-4){fs=fs*(w-4)/need; if(fs<6.5) txt=false}
@@ -3775,7 +3861,9 @@ function fpCol(ctx,mode,R,x,w,yT,rh,pH,F,txt,fs){
     const b=r.b, a=r.a, v=a+b, d=a-b, yc=y+rh/2;
     if(mode==='cells'){ctx.fillStyle=hexA(d>=0?BU:SE,.1+.72*Math.abs(d)/R.md); ctx.fillRect(x,y+.5,w,h)}
     const glow=shade==='glow'&&mode==='bidask';
+    let lit=null;
     if(glow){fpGlow(ctx,F,R,r,x,y,w,rh,x+w/2); if(r.poc) fpPocMark(ctx,F,x,y,w,rh)}
+    else if(deep) lit=fpDeep(ctx,F,R,r,x,y,w,rh);
     else if(shade==='solid'){if(d){ctx.fillStyle=hexA(d>0?BU:SE,(+F.shadeOp||60)/100); ctx.fillRect(x,y+.5,w,h)} if(r.poc&&F.pocFill){ctx.fillStyle=hexA(F.poc,(+F.pocOp||16)/100); ctx.fillRect(x,y+.5,w,h)}}
     else if(r.poc&&F.pocFill&&mode!=='cells'&&mode!=='profile'){ctx.fillStyle=hexA(F.poc,(+F.pocOp||16)/100); ctx.fillRect(x,y+.5,w,h)}
     else if(shade==='delta'){ctx.fillStyle=hexA(d>=0?BU:SE,.04+.28*Math.abs(d)/R.md); ctx.fillRect(x,y+.5,w,h)}
@@ -3794,8 +3882,10 @@ function fpCol(ctx,mode,R,x,w,yT,rh,pH,F,txt,fs){
         }
         break}
       case 'delta':{
-        if(F.histOn){ctx.fillStyle=hexA(d>=0?BU:SE,.3); ctx.fillRect(x,y+1,Math.max(1,Math.abs(d)/R.md*w),hb)}
-        if(txt){const s=fpTxt(Math.abs(d),F); ctx.font=`600 ${fs}px ${MONO}`; ctx.fillStyle=d>0?BUt:d<0?SEt:C.muted; ctx.textAlign='center'; ctx.fillText(s&&d?(d>0?'+':'-')+s:s,x+w/2,yc+.5)}
+        if(F.histOn&&!deep){ctx.fillStyle=hexA(d>=0?BU:SE,.3); ctx.fillRect(x,y+1,Math.max(1,Math.abs(d)/R.md*w),hb)}   // deep: the tile already shows |delta|
+        if(txt){const s=fpTxt(Math.abs(d),F), st=s&&d?(d>0?'+':'-')+s:s; ctx.font=`600 ${fs}px ${MONO}`;
+          if(deep){ctx.textAlign='left'; fpDeepTxt(ctx,lit,st,x+FPD_PAD,yc,r.poc&&F.pocStyle==='text'?(F.pocText||'#ffd166'):null)}
+          else{ctx.fillStyle=d>0?BUt:d<0?SEt:C.muted; ctx.textAlign='center'; ctx.fillText(st,x+w/2,yc+.5)}}
         break}
       case 'volume':{
         if(F.histOn){ctx.fillStyle=r.poc?hexA(F.poc,F.pocFill?.2:.45):hexA(F.hist,.25); ctx.fillRect(x,y+1,Math.max(1,v/R.mx*w),hb)}
@@ -3824,7 +3914,7 @@ function fpCol(ctx,mode,R,x,w,yT,rh,pH,F,txt,fs){
         break}
     }
     // modes without per-side numbers mark imbalances on the column edges (sell left, buy right)
-    if(mode!=='bidask'&&mode!=='ladder'){
+    if(mode!=='bidask'&&mode!=='ladder'&&!deep){   // deep: no light sticks beside the candle (user: «шо це за білі палки — прибери»)
       if(r.bl){ctx.fillStyle=hexA(F.imb,.45+.18*r.bl); ctx.fillRect(x,y+.5,2,h)}
       if(r.al){ctx.fillStyle=hexA(F.imbBuy,.45+.18*r.al); ctx.fillRect(x+w-2,y+.5,2,h)}
     }
@@ -3843,11 +3933,14 @@ function foot(ctx,c,A,cx,bw,yOf,tp,pH,rt,col,F,lod){
   let W=Rr-L; if(F.maxW>0) W=Math.min(W,F.maxW); if(W<2) return;
   const yT=r=>yOf(r.k+rt-1)-tp/2;
   if(lod){fpCol(ctx,'cells',R,L,W,yT,rh,pH,F,false,0); return}
-  const two=F.mode2&&F.mode2!=='none', cw=two?(W-3)/2:W, fs=clamp(Math.min(rh*.7,F.font),6,F.font), txt=fs>=7&&rh>=8;
+  const two=F.mode2&&F.mode2!=='none', fs=clamp(Math.min(rh*.7,F.font),6,F.font), txt=fs>=7&&rh>=8;
+  const deep=!two&&F.mode1==='delta'&&F.shade==='glow';
+  if(deep){L=Math.round(L); W=Math.min(W,fpDeepW(ctx,R,F,fs))}   // 18.12 Deepchart look: numbers hug the candle
+  const cw=two?(W-3)/2:W;
   fpCol(ctx,F.mode1,R,L,cw,yT,rh,pH,F,txt,fs);
   if(two) fpCol(ctx,F.mode2,R,L+cw+3,cw,yT,rh,pH,F,txt,fs);
   const pr=R.rows.find(r=>r.poc);
-  if(pr&&F.pocBox){ctx.strokeStyle=F.poc; ctx.lineWidth=1.2; ctx.strokeRect(Math.round(L)-.5,Math.round(yT(pr))+.5,Math.round(W)+1,Math.max(2,Math.round(rh)-1))}
+  if(pr&&F.pocBox&&!deep){ctx.strokeStyle=F.poc; ctx.lineWidth=1.2; ctx.strokeRect(Math.round(L)-.5,Math.round(yT(pr))+.5,Math.round(W)+1,Math.max(2,Math.round(rh)-1))}
   if(F.va){const y1=yOf(A.vah)-tp/2, y2=yOf(A.val)+tp/2, xv=Math.round(L)-3; ctx.fillStyle=F.vaCol; ctx.fillRect(xv,y1,1.5,y2-y1); ctx.fillRect(xv,y1,3,1); ctx.fillRect(xv,y2-1,3,1)}
   if(F.stack) for(const s of A.stacks){
     const y1=yOf(s.hi)-tp/2, y2=yOf(s.lo)+tp/2; ctx.strokeStyle=s.side>0?F.stackBuy:F.stackSell; ctx.lineWidth=1.6;
@@ -3879,6 +3972,7 @@ function foot(ctx,c,A,cx,bw,yOf,tp,pH,rt,col,F,lod){
     ctx.font=`600 ${clamp(fs-.5,8.5,11)}px ${MONO}`; ctx.textAlign='right'; ctx.fillStyle=F.sell; ctx.fillText(bp+'%',ccx-3,ya);
     ctx.textAlign='left'; ctx.fillStyle=F.buy; ctx.fillText((100-bp)+'%',ccx+3,ya);
   }
+  if(deep) return Math.round(L+W);   // the column's right edge: Big Trades hang off it
 }
 // first later bar for which test(j) holds; scanned incrementally and cached on the analysis object
 function fpEnd(Z,k,i,last,test){
@@ -5936,6 +6030,9 @@ function beep(f,dur){
 const ORD_COL={entry:[ '#5ec8ff','#ff7ab8'],exit:['#5ec8ff','#ff7ab8'],tp:['#2ee6a6','#2ee6a6'],sl:['#ff5c7a','#ff5c7a']};
 const ordCol=o=>ORD_COL[o.role]?ORD_COL[o.role][o.side>0?0:1]:'#c4b2ee';
 const ordLabel=o=>`${o.role==='tp'?'TP':o.role==='sl'?'SL':sideTxt(o.side).toUpperCase()} ${o.type==='MKT'?'MKT':o.type==='LMT'?'LMT':'STP'} ${o.qty-o.filled}`;
+// ГОЛОВНЕ · відкритий P&L позиції (gross, $, без комісії): (остання ціна − середня ціна входу) у тіках × BRK.q × usdTick().
+// BRK.q зі знаком (+ лонг / − шорт), тому для шорта різниця перевертається сама. D.last — остання угода, не bid / ask.
+// У живому режимі термінал бере GrossPnL від Quantower (LV.pnl, див. lvSync), а posPnl() лише запасний варіант.
 function posPnl(){return BRK.q?(D.last-BRK.avg)*BRK.q*usdTick():0}
 // working orders, position, price alerts and fills on a chart; registers the clickable parts in g.ord
 function drawTrading(ctx,g,R,P){
@@ -5986,6 +6083,17 @@ function chartFills(){
   return out.sort((a,b)=>a.t-b.t);
 }
 // fills → round trips (flat → position → flat), like the terminal history and the dashed entry → exit line on the chart
+// ГОЛОВНЕ · P&L закритої угоди (історія терміналу, лінія вхід → вихід, авто-журнал). Дані: chartFills() — філи цього символу
+// й рахунку (живі з Quantower або симулятора), ціни в тіках. Угода = від нуля до нуля позиції:
+//  • філи в бік позиції додаються у вхід (inQ, inCost), проти — у вихід (outQ, outCost); entry / exit = середні ціни (тіки);
+//  • філ, більший за позицію (розворот), ділиться: c закриває угоду, решта відкриває нову;
+//  • gross $ = (exit − entry) × side × outQ × usdTick() — side (+1 / −1) дає напрям; = сумі P&L усіх часткових виходів;
+//  • maxQ = найбільший розмір позиції за угоду (показується як «Лонг N»);
+//  • inQ / outQ = усі проторговані контракти угоди: inQ — сума філів, що відкривали / доливали, outQ — що зменшували / закривали
+//    (у закритої угоди inQ = outQ). Купив 2, продав 1, купив 1, продав 2 → inQ 3 + outQ 3 = 6 сторін (а не maxQ × 2 = 4).
+// Комісії тут НЕМАЄ: net = pnl − tripComm(r), де tripComm(r) = jrnComm() × (inQ + outQ) (MNQ: $0.50 / контракт / сторона);
+// рахують renderTerm() і jrnCapture(). Для угоди без доливання після виходу inQ + outQ = maxQ × 2, тобто як було.
+// Відкрита (ще не закрита) угода повертається як open без P&L.
 function roundTrips(fills){
   const R=[]; let q=0, r=null;
   for(const f of fills){
@@ -5996,6 +6104,8 @@ function roundTrips(fills){
   }
   return {trips:R,open:r};
 }
+// комісія закритої угоди з roundTrips() (або з jrnManual()): $ / контракт / сторона × усі проторговані контракти (вхід + вихід)
+function tripComm(r){return jrnComm()*((r.inQ||0)+(r.outQ||0))}
 function drawFills(ctx,g,R){
   // 14.12 (user: «щоб була 1 штука»): fills of one side in one bar (an 8-lot comes as 8 one-lot fills) → one arrow at the average price
   const {yOf,pH}=g, U=LANG==='uk', bw=g.bw||6, G=new Map(), FL=chartFills();
@@ -6283,6 +6393,9 @@ function renderTerm(P){
   set('.tmgo1',`${s>0?(U?'Купити':'Buy'):(U?'Продати':'Sell')} ${qn}${LQ&&!why?' · LIVE':''}`);
   set('.tmgo2',`${TAB_SYM||SYM} ${mk?(U?'РИНОК':'MARKET'):TERM.type==='LMT'?(U?'ЛІМІТ':'LIMIT'):(U?'СТОП':'STOP')}${mk?'':' @ '+fP(px)}${TERM.tpOn||TERM.slOn?` · ${[TERM.tpOn?'TP':'',TERM.slOn?'SL':''].filter(Boolean).join(' + ')}`:''}`);
   {const st=q('.tmstat'), r=LV.res, show=LQ&&r&&Date.now()-r.t<(r.ok===false?9000:4000); st.className='tmstat'+(show?(r.ok===false?' bad':r.ok?' good':' wait'):''); set('.tmstat',show?(r.ok===false?'✕ ':r.ok?'✓ ':'')+r.msg:''); if(show) P._tmF=true}
+  // P&L у терміналі · «Відкритий P&L» (.tpp): живий режим — GrossPnL позиції від Quantower (LV.pnl), інакше posPnl(); без комісії.
+  // «Сьогодні» (.tps, лише симулятор) = зміна балансу від початку дня (реалізований gross мінус уже зняті комісії ACC.commission)
+  // + відкритий P&L; у живому режимі там баланс рахунку від Quantower.
   const p=LQ&&BRK.q?(LV.pnl||posPnl()):posPnl(), sess=ACC.balance-BRK.dayBal+p, cls=(e,v)=>{e.classList.toggle('up',v>0); e.classList.toggle('dn',v<0)};
   set('.tpq',BRK.q?`${BRK.q>0?(U?'Довга':'Long'):(U?'Коротка':'Short')} ${Math.abs(BRK.q)} @ ${fP(BRK.avg)}`:(U?'Немає':'Flat'));
   set('.tpp',BRK.q?(p>=0?'+':'−')+'$'+Math.abs(p).toFixed(2):'—'); cls(q('.tpp'),BRK.q?p:0);
@@ -6304,7 +6417,10 @@ function renderTerm(P){
      wait?(U?'фото за ~1 хв':'pictures in ~1 min'):JRN.pend?(U?`чекає: ${JRN.pend}`:`waiting: ${JRN.pend}`):(U?`авто · ${JRN.ok}`:`auto · ${JRN.ok}`)))}
   if(T._hk!==hk){T._hk=hk; const {trips}=roundTrips(chartFills()), box=q('.tmhist'), today=Math.floor(sim.t/DAY);
     const tm=(ms,t)=>ms?new Date(ms).toLocaleTimeString(U?'uk-UA':'en-GB',{hour:'2-digit',minute:'2-digit'}):clock(t,false);
-    const net=r=>r.pnl-jrnComm()*r.maxQ*2;   // after commissions, like the broker and the journal
+    // P&L закритої угоди в історії терміналу: r.pnl = gross з roundTrips(); комісія = tripComm(r) = jrnComm() ($ / контракт / сторона
+    // за символом, поле «Комісія» в терміналі, MNQ 0.50) × (inQ + outQ) — усі проторговані контракти угоди, з доливаннями й частковими
+    // виходами. «Лонг N» показує maxQ. Заголовок «сьогодні» = сума net угод, закритих сьогодні.
+    const net=r=>r.pnl-tripComm(r);   // after commissions, like the broker and the journal
     const day=trips.filter(r=>Math.floor(r.t1/DAY)===today), tot=day.reduce((a,r)=>a+net(r),0), hs=q('.tmhs');
     hs.textContent=day.length?`${U?'сьогодні':'today'} ${day.length} · ${tot>=0?'+':'−'}$${Math.abs(tot).toFixed(2)}`:''; hs.className='tmhs '+(tot>0?'up':tot<0?'dn':'');
     const px=v=>Math.abs(v-Math.round(v))<1e-6?fP(v):(v*TICK).toFixed(DEC+2);
@@ -6412,6 +6528,7 @@ function drawLiveTV(ctx,g,R){
       if(btns.length&&!pe.a){const bx=tvBtns(ctx,g,btns,r.x0-6,y,true); g.tvp.push({y,x0:bx,x1:r.x0})}
       reg('order',o.id,pe.y,r);
     }else{
+      // P&L на лінії TP / SL: скільки дасть цей ордер, якщо виконається: (ціна ордера − BRK.avg) × напрям позиції × usdTick() × к-сть ордера; gross
       const pe=tvPin(y,pH), v=BRK.q?(px-BRK.avg)*Math.sign(BRK.q)*usdTick()*q:null;
       const r=tvGroup(ctx,[String(q),pe.a+(v!=null?tvUsd(v):(o.side>0?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')))],xr,pe.y,c,{tip:!pe.a},g);
       reg('order',o.id,pe.y,r);
@@ -6420,6 +6537,7 @@ function drawLiveTV(ctx,g,R){
   if(BRK.q){
     const c=BRK.q>0?TVC.buy:TVC.sell, y=hline(BRK.avg,c,TVDASH.pos,.95,1);
     // TV: [qty filled] [P&L in green / red], no arrow
+    // P&L на лінії позиції = posPnl() (gross, без комісії; у живому режимі власний розрахунок, а не LV.pnl як у терміналі)
     {const pe=tvPin(y,pH), pl=posPnl(), r=tvGroup(ctx,[String(Math.abs(BRK.q)),pe.a+tvUsd(pl)],xr+7,pe.y,c,{fillQty:true,vc:pl>=0?TVC.tp:TVC.sell},g); reg('pos',0,pe.y,r)}
   }
 }
@@ -6473,7 +6591,7 @@ function drawDraft(ctx,g,R,box,P){
    The trade and its pictures go as one JSON file into a folder the user picks once (Chrome asks to allow writing there);
    the Trading Journal's desktop app reads that folder and files each trade into its day. Until the folder may be written,
    finished trades wait in this browser (IndexedDB), nothing is lost on a reload. */
-const JRN={on:true,since:0,pend:0,ok:0,err:'',busy:false,dir:null,perm:'',timers:new Map()};
+const JRN={on:true,since:0,pend:0,ok:0,err:'',busy:false,dir:null,perm:'',timers:new Map(),why:null,fails:{},plog:''};
 try{const o=JSON.parse(localStorage.getItem('potik.jrn.v1')||'null')||{}; if(o.on===false) JRN.on=false; JRN.since=+o.since||0; JRN.ok=+o.ok||0}catch(e){}
 if(!JRN.since){JRN.since=Date.now(); }
 // commission per contract per side, by symbol (14.12: «пиши чистий»; Lucid took $8 for an 8-lot MNQ round trip → $0.50)
@@ -6536,30 +6654,49 @@ function jrnShots(r){
     shot('Zoom',true,I=>{fp(I,false); on(I,'prof'); on(I,'vwap'); on(I,'cvd'); on(I,'stats')},cnt(73,15,40),.27,70);
     shot('CVD',true,I=>{fp(I,true); on(I,'cvd'); on(I,'stats')},cnt(15,4,15),.35,20);
     shot('Prints',true,I=>{fp(I,true); on(I,'cvd')},cnt(11,3,11),.28,20);
-  }catch(e){console.warn('journal shots',e)}
+  }catch(e){console.warn('journal shots',e); jlog('potik: pictures FAILED after '+out.length+' of 4',String(e&&e.stack||e).slice(0,400))}
   return out;
 }
 // closed live trades of this chart that are new since the feature was switched on
 function jrnScan(){
-  if(!JRN.on||LV.mode!=='qt') return;
+  // 17.12: why the journal is not watching is logged once, when it changes (the scan runs every 30 s)
+  const why=!JRN.on?'off':LV.mode!=='qt'?'sim':'';
+  if(why!==JRN.why){JRN.why=why; jlog('potik: scan — '+(why==='off'?'auto-journal is OFF (Terminal → Journal)':why==='sim'?'terminal is in Simulator mode: only Quantower trades go to the journal':'watching closed Quantower trades'),{sym:DCFG.sym,acc:LV.acc})}
+  if(why) return;
   const {trips}=roundTrips(chartFills());
   for(const r of trips){
     if(!r.ms0||!r.ms1||r.ms1<JRN.since) continue;
     const key=(LV.acc||'')+'|'+DCFG.sym+'|'+r.ms0+'|'+r.ms1; if(JRN_DONE.has(key)||JRN.timers.has(key)) continue;
     JRN.timers.set(key,setTimeout(()=>jrnCapture(key,r),60000)); termDirty();
+    jlog('potik: closed trade found, pictures in 60 s',{key,side:r.side,qty:r.maxQ,entry:+(r.entry*TICK).toFixed(2),exit:+(r.exit*TICK).toFixed(2),gross:+r.pnl.toFixed(2)});
   }
 }
 async function jrnCapture(key,r){
   JRN.timers.delete(key); if(JRN_DONE.has(key)) return;
   JRN_DONE.add(key); jrnDoneSave();
-  const a=lvAccs().find(x=>x.id===LV.acc)||{id:LV.acc||'',name:LV.acc||''};
-  const px=v=>+(v*TICK).toFixed(DEC+2);
-  const rec={v:1,id:'potik-'+String(a.id).replace(/[^\w.-]/g,'_')+'-'+r.ms0+'-'+r.ms1,source:'Potik',account:{id:a.id,name:a.name||a.id},
-    symbol:DCFG.sym,contract:TAB_SYM||SYM,side:r.side>0?'long':'short',qty:r.maxQ,entry:px(r.entry),exit:px(r.exit),
-    ticks:+((r.exit-r.entry)*r.side).toFixed(2),gross:+r.pnl.toFixed(2),comm:+(jrnComm()*r.maxQ*2).toFixed(2),
-    net:+(r.pnl-jrnComm()*r.maxQ*2).toFixed(2),pnl:+(r.pnl-jrnComm()*r.maxQ*2).toFixed(2),usdTick:usdTick(),t0:r.ms0,t1:r.ms1,date:jrnLocalDate(r.ms0),
-    rev:Date.now(),shots:jrnShots(r)};
-  await jKv('q','put',rec.id,rec); jrnFlush(false);
+  try{
+    const a=lvAccs().find(x=>x.id===LV.acc)||{id:LV.acc||'',name:LV.acc||''};
+    const px=v=>+(v*TICK).toFixed(DEC+2);
+    jlog('potik: taking the pictures',{key});
+    const shots=jrnShots(r);
+    // P&L для журналу — той самий, що в історії терміналу: gross = r.pnl з roundTrips(), comm = tripComm(r) = jrnComm() × (inQ + outQ)
+    // (усі проторговані контракти), net = pnl = gross − comm; qty = maxQ (найбільша позиція); entry / exit переводяться з тіків у ціну
+    // (× TICK), ticks = (exit − entry) × side.
+    const cm=tripComm(r);
+    const rec={v:1,id:'potik-'+String(a.id).replace(/[^\w.-]/g,'_')+'-'+r.ms0+'-'+r.ms1,source:'Potik',account:{id:a.id,name:a.name||a.id},
+      symbol:DCFG.sym,contract:TAB_SYM||SYM,side:r.side>0?'long':'short',qty:r.maxQ,entry:px(r.entry),exit:px(r.exit),
+      ticks:+((r.exit-r.entry)*r.side).toFixed(2),gross:+r.pnl.toFixed(2),comm:+cm.toFixed(2),
+      net:+(r.pnl-cm).toFixed(2),pnl:+(r.pnl-cm).toFixed(2),usdTick:usdTick(),t0:r.ms0,t1:r.ms1,date:jrnLocalDate(r.ms0),
+      rev:Date.now(),shots};
+    jlog('potik: pictures done: '+shots.length+' of 4'+(shots.length?' ('+shots.map(s=>s.name).join(', ')+')':''),{id:rec.id,net:rec.net});
+    const ok=await jKv('q','put',rec.id,rec);
+    jlog(ok?'potik: trade queued in this browser (IndexedDB), writing to the folder':'potik: queueing FAILED (IndexedDB)',{id:rec.id});
+    jrnFlush(false);
+  }catch(e){
+    // 17.12: a failure is logged and the trade is tried again on a later scan (up to 3 times), not silently dropped
+    const n=(JRN.fails[key]||0)+1; JRN.fails[key]=n; if(n<3){JRN_DONE.delete(key); jrnDoneSave()}
+    console.warn('journal capture',e); jlog('potik: capture FAILED'+(n<3?' (will try again)':' (gave up after 3 tries)'),{key,err:String(e&&e.message||e).slice(0,300)});
+  }
 }
 // writes the waiting trades into the folder; ask=true only from a click (Chrome asks the user then)
 async function jrnFlush(ask){
@@ -6567,17 +6704,22 @@ async function jrnFlush(ask){
   try{
     const keys=(await jKv('q','keys'))||[]; JRN.pend=keys.length;
     if(!JRN.dir) JRN.dir=await jKv('kv','get','dir');
-    const h=JRN.dir; if(!h){JRN.perm='none'; return}
+    // 17.12: a trade that waits because the folder is not chosen / not allowed is logged (once per state, not every 30 s)
+    const plog=s=>{if(keys.length&&JRN.plog!==s){JRN.plog=s; jlog('potik: '+keys.length+' trade(s) WAIT in this browser — '+s)}};
+    const h=JRN.dir; if(!h){JRN.perm='none'; plog('no journal folder chosen (Terminal → Journal → choose Documents\\Potik\\journal-inbox)'); return}
     let p=await h.queryPermission({mode:'readwrite'}); if(p!=='granted'&&ask) p=await h.requestPermission({mode:'readwrite'}); JRN.perm=p;
+    if(p!=='granted') plog('Chrome has not allowed writing to the folder ('+p+'): click anywhere in Potik and allow it');
     if(p!=='granted'||!keys.length) return;
+    JRN.plog='';
     for(const k of keys){
       const rec=await jKv('q','get',k); if(!rec){await jKv('q','del',k); continue}
       const fh=await h.getFileHandle(rec.id+'.json',{create:true}), w=await fh.createWritable(); await w.write(JSON.stringify(rec)); await w.close();
+      jlog('potik: written to the journal folder '+(h.name||'')+'\\'+rec.id+'.json',{side:rec.side,qty:rec.qty,net:rec.net,shots:(rec.shots||[]).length});
       await jKv('q','del',k); JRN.ok++; jrnSave();
       toast(lvT(`Journal: ${rec.side} ${rec.qty} · ${rec.pnl>=0?'+':'−'}$${Math.abs(rec.pnl).toFixed(2)} saved with ${rec.shots.length} pictures`,`Журнал: ${rec.side==='long'?'лонг':'шорт'} ${rec.qty} · ${rec.pnl>=0?'+':'−'}$${Math.abs(rec.pnl).toFixed(2)} записано, ${rec.shots.length} фото`),'info');
     }
     JRN.pend=((await jKv('q','keys'))||[]).length; JRN.err='';
-  }catch(e){JRN.err=String(e&&e.message||e); console.warn('journal',e)}
+  }catch(e){JRN.err=String(e&&e.message||e); console.warn('journal',e); jlog('potik: writing to the folder FAILED',JRN.err.slice(0,300))}
   finally{JRN.busy=false; termDirty()}
 }
 // 14.12 (user: «нехай запише сьогоднішню угоду, фото нехай зробить сам»): a trade typed by hand — its two fills go on the chart
@@ -6591,13 +6733,15 @@ function jrnManual(T){
   if(!(qty>=1)||p0==null||p1==null||ms0==null||ms1==null){toast(U?'Заповни всі поля':'Fill in every field','sell'); return}
   if(ms1<ms0){toast(U?'Час виходу раніше за вхід':'The exit is before the entry','sell'); return}
   const t0=msToT(ms0), t1=msToT(ms1); if(t0==null||t1==null){toast(U?'Цього дня немає в даних графіка':'That day is not in the chart data','sell'); return}
+  // gross угоди, введеної вручну: та сама формула, що в roundTrips() (тіки × напрям × к-сть × usdTick()); комісію знімає jrnCapture()
+  // як tripComm() = jrnComm() × (inQ + outQ), тут inQ = outQ = qty (один вхід, один вихід)
   const e=Math.round(p0/TICK), x=Math.round(p1/TICK), pnl=(x-e)*side*qty*usdTick();
   const base={sym:DCFG.sym,acc:LV.acc,id:0,type:'',role:'',comm:0,manual:true};
   const has=(ms,sd)=>LV.fills.some(f=>f.ms===ms&&f.side===sd&&f.acc===LV.acc);   // typed again (to re-make the pictures): the fills are there already
   if(!has(ms0,side)) LV.fills.push({...base,t:t0,ms:ms0,side,qty,px:e,pnl:0}); if(!has(ms1,-side)) LV.fills.push({...base,t:t1,ms:ms1,side:-side,qty,px:x,pnl});
   LV.fills.sort((a,b)=>(a.ms||0)-(b.ms||0)); saveFills(); brkChanged();
   const key=LV.acc+'|'+DCFG.sym+'|'+ms0+'|'+ms1; JRN_DONE.delete(key);
-  jrnCapture(key,{side,maxQ:qty,entry:e,exit:x,pnl,t0,t1,ms0,ms1});
+  jrnCapture(key,{side,maxQ:qty,inQ:qty,outQ:qty,entry:e,exit:x,pnl,t0,t1,ms0,ms1});
   T.querySelector('.tmjf').hidden=true; toast(U?'Угоду додано, фото робляться…':'Trade added, taking the pictures…','info'); termDirty();
 }
 async function jrnPick(){
@@ -7828,7 +7972,7 @@ Object.assign(UK,{"Minimize (to the bar at the top)":"Згорнути (на п�
   "Window closed · right-click a window header to reopen it":"Вікно закрито · ПКМ на шапці вікна, щоб відкрити знову","Other windows closed · Reopen closed window brings them back":"Інші вікна закрито · «Відкрити закрите вікно» поверне їх",
   "Window: maximize / restore":"Вікно: розгорнути / відновити","Window: minimize":"Вікно: згорнути","Window: float / dock":"Вікно: плаваюче / в сітку","Window: close":"Вікно: закрити","Dbl-click":"Подв. клік"});
 Object.assign(UK,{"Session VWAP with ±1σ, ±2σ and ±3σ standard deviation bands.": "VWAP сесії зі смугами стандартного відхилення ±1σ, ±2σ і ±3σ.", "Volume at every price. A side profile docked on the right (today, previous day, week, month, a composite of N days or the visible bars), a profile for every session on the chart, developing POC / value area lines, naked POC / VAH / VAL of past sessions until price touches them, and high / low volume nodes.": "Об’єм на кожній ціні. Бічний профіль праворуч (сьогодні, попередній день, тиждень, місяць, композит за N днів або видимі бари), профіль для кожної сесії на графіку, лінії POC / зони вартості, що формуються, «голі» POC / VAH / VAL минулих сесій, доки ціна їх не торкнеться, і вузли високого / низького об’єму.", "A compact TPO (market profile) for every session drawn on the price chart, starting at the session open: blocks or letters per period, value area and POC.": "Компактний TPO (ринковий профіль) для кожної сесії прямо на ціновому графіку, від відкриття сесії: блоки або літери за періодами, зона вартості й POC.", "Volume at every price inside each bar: bid x ask, delta, volume, profile, ladder or trades, in one or two columns. Imbalances are found tick by tick, with stacked zones, unfinished auctions, absorption, exhaustion and naked POCs. Shown at any zoom (Show footprint: Always): numbers when they fit, coloured cells when zoomed far out. Or only when zoomed in, like before.": "Об’єм на кожній ціні всередині бару: bid x ask, дельта, об’єм, профіль, драбина або кількість угод, в одній чи двох колонках. Дисбаланси шукаються потиково, зі стековими зонами, незавершеними аукціонами, поглинанням, виснаженням і «голими» POC. Показується за будь-якого масштабу (Показувати футпринт: Завжди): числа, коли поміщаються, кольорові клітинки при сильному віддаленні. Або лише при наближенні, як раніше.", "Bubbles for large trades, with a separate minimum for buys and sells. A big order usually fills as many small prints in a row, so with “Combine consecutive prints” on, prints on one side that follow each other quickly are added up into one trade (5 prints of 10 = one bubble of 50).": "Бульбашки великих угод з окремим мінімумом для купівель і продажів. Великий ордер зазвичай виконується багатьма дрібними принтами поспіль, тому з увімкненим «Об’єднувати послідовні принти» принти однієї сторони, що швидко йдуть один за одним, додаються в одну угоду (5 принтів по 10 = одна бульбашка 50).", "Running sum of buy minus sell volume, in its own panel.": "Накопичена сума об’єму купівель мінус продажів, в окремій панелі.", "Rows of per-bar totals under the chart. Pick any rows: volume, average volume at price (AVAP), delta, cumulative delta, delta change, min/max intrabar delta, delta %, number of trades, bar duration.": "Рядки підсумків для кожного бару під графіком: об’єм, середній об’єм на ціну (AVAP), дельта, кумулятивна дельта, зміна дельти, мін./макс. дельта всередині бару, дельта %, кількість угод, тривалість бару.", "Resting limit orders from the order book, drawn behind the bars: the brighter, the more size waits at that price. You can watch walls hold, get eaten or get pulled. The book is recorded once a second from today’s open. With Quantower it is always the real book; in a replay it shows only what PotikBridge recorded.": "Лімітні ордери зі стакану, намальовані за барами: що яскравіше, то більший обсяг чекає на цій ціні. Видно, як стіни тримаються, з’їдаються або знімаються. Стакан записується щосекунди від відкриття сьогоднішньої сесії. З Quantower це завжди справжній стакан; у відмотці видно лише те, що записав PotikBridge.", "Average resting size on the ask (up) and the bid (down) across the first N levels during each bar, with bid minus ask as a line. Recorded from today’s open.": "Середній обсяг лімітних ордерів на ask (вгору) і bid (вниз) у перших N рівнях за кожен бар, плюс лінія bid мінус ask. Записується від відкриття сьогоднішньої сесії.", "How fast the tape runs in each bar: trades, volume, ask volume, bid volume or delta per N seconds. Bars above the moving-average filter are highlighted and can paint the price bars.": "Як швидко йде стрічка в кожному барі: угоди, об’єм, об’єм ask, об’єм bid або дельта за N секунд. Бари вище фільтра ковзної середньої підсвічуються і можуть фарбувати цінові бари.", "Colours every bar by its RSI value.": "Фарбує кожен бар за значенням RSI.", "Boxes around fixed time blocks with high, low, size and volume.": "Рамки навколо фіксованих блоків часу з максимумом, мінімумом, розміром і об’ємом.", "Two exponential moving averages.": "Дві експоненційні ковзні середні."});
-Object.assign(UK,{"Settings": "Налаштування", "Search settings": "Пошук налаштувань", "On the chart": "На графіку", "Visible": "Видимий", "Copy to all chart windows": "Скопіювати в усі графіки", "Add a study": "Додати індикатор", "＋ Add a study": "＋ Додати індикатор", "Classic studies: each can be added more than once, on the price chart or in its own panel.": "Класичні індикатори: кожен можна додати кілька разів, на ціновий графік або в окрему панель.", "Studies on this chart": "Індикатори на цьому графіку", "Price & trend": "Ціна й тренд", "Trading": "Торгівля", "Drawings (object tree)": "Малюнки (дерево об’єктів)", "Application": "Застосунок", "Data & instrument": "Дані та інструмент", "Backups": "Резервні копії", "TPO window": "Вікно TPO", "Bar type…": "Тип барів…", "Copy indicators to all windows": "Скопіювати індикатори в усі вікна", "Commission, slippage, order size and how you trade from the DOM and the chart.": "Комісія, прослизання, розмір ордера і як ви торгуєте зі стакану та графіка.", "Open a chart window to change its indicators.": "Відкрийте вікно графіка, щоб змінити його індикатори.", "Show footprint": "Показувати футпринт", "Always, at any zoom (footprint only)": "Завжди, за будь-якого масштабу (лише футпринт)", "Only when zoomed in": "Лише при наближенні", "Filter": "Фільтр", "Combine prints": "Об’єднання принтів", "Buys: show from size (contracts)": "Купівлі: показувати від розміру (контракти)", "Sells: show from size (contracts)": "Продажі: показувати від розміру (контракти)", "Up to size (0 = no limit)": "До розміру (0 = без обмеження)", "Combine consecutive prints on one side into one trade": "Об’єднувати послідовні принти однієї сторони в одну угоду", "… while the next print comes within ms": "… поки наступний принт приходить протягом мс", "… and stays within N ticks of the first price": "… і в межах N тіків від першої ціни", "An opposite print ends the trade": "Принт протилежної сторони завершує угоду", "Show how many prints were combined": "Показувати, скільки принтів об’єднано", "Line over the prices a combined trade swept": "Лінія через ціни, які пройшла об’єднана угода", "Toolbar position: right, left or floating": "Панель: справа, зліва або плаваюча", "Right side": "Справа", "Left side": "Зліва", "Floating": "Плаваюча", "Reopen closed window": "Відкрити закрите вікно", "Save a snapshot now": "Зберегти копію зараз", "Export to a file…": "Експорт у файл…", "Import a file…": "Імпорт із файлу…", "Restore": "Відновити", "Download": "Завантажити", "Click again to restore": "Натисніть ще раз, щоб відновити", "No snapshots yet.": "Копій ще немає.", "Saved": "Збережено", "Why": "Причина", "page opened": "сторінку відкрито", "every 5 minutes": "кожні 5 хвилин", "saved by you": "збережено вами", "before restoring a backup": "перед відновленням копії", "Recently deleted": "Нещодавно видалені", "Restore all": "Відновити всі", "Empty the bin": "Очистити кошик", "Deleted": "Видалено", "Days of history (TPO, profiles)": "Днів історії (TPO, профілі)", "Binance market": "Ринок Binance", "USDⓈ-M futures (perpetual)": "USDⓈ-M ф’ючерси (безстрокові)", "Spot": "Спот", "Binance · crypto, real data (live)": "Binance · крипта, реальні дані (наживо)", "Merge from here to the latest": "Об’єднати звідси до останнього", "Undo the joins in this profile": "Скасувати об’єднання в цьому профілі", "Merge the last…": "Об’єднати останні…", "All profiles (one composite)": "Усі профілі (один композит)", "Labels and info box": "Підписи та інфо-блок", "Price tags on the right edge": "Цінові мітки справа", "Live P&L band from the fill": "Смуга P&L від входу", "Best / worst price reached (MFE / MAE)": "Найкраща / найгірша ціна (MFE / MAE)", "Size by risk to the stop, $ (0 = use contracts)": "Розмір за ризиком до стопу, $ (0 = контракти)", "Three in a row": "Три в ряд", "Four in a row": "Чотири в ряд", "No closed windows to reopen": "Немає закритих вікон", "Window reopened": "Вікно відкрито знову", "Data…": "Дані…"});
+Object.assign(UK,{"Settings": "Налаштування", "Search settings": "Пошук налаштувань", "On the chart": "На графіку", "Visible": "Видимий", "Copy to all chart windows": "Скопіювати в усі графіки", "Add a study": "Додати індикатор", "＋ Add a study": "＋ Додати індикатор", "Classic studies: each can be added more than once, on the price chart or in its own panel.": "Класичні індикатори: кожен можна додати кілька разів, на ціновий графік або в окрему панель.", "Studies on this chart": "Індикатори на цьому графіку", "Price & trend": "Ціна й тренд", "Trading": "Торгівля", "Drawings (object tree)": "Малюнки (дерево об’єктів)", "Application": "Застосунок", "Data & instrument": "Дані та інструмент", "Backups": "Резервні копії", "TPO window": "Вікно TPO", "Bar type…": "Тип барів…", "Copy indicators to all windows": "Скопіювати індикатори в усі вікна", "Commission, slippage, order size and how you trade from the DOM and the chart.": "Комісія, прослизання, розмір ордера і як ви торгуєте зі стакану та графіка.", "Open a chart window to change its indicators.": "Відкрийте вікно графіка, щоб змінити його індикатори.", "Show footprint": "Показувати футпринт", "Always, at any zoom (footprint only)": "Завжди, за будь-якого масштабу (лише футпринт)", "Only when zoomed in": "Лише при наближенні", "Filter": "Фільтр", "Combine prints": "Об’єднання принтів", "Buys: show from size (contracts)": "Купівлі: показувати від розміру (контракти)", "Sells: show from size (contracts)": "Продажі: показувати від розміру (контракти)", "Up to size (0 = no limit)": "До розміру (0 = без обмеження)", "Combine consecutive prints on one side into one trade": "Об’єднувати послідовні принти однієї сторони в одну угоду", "… while the next print comes within ms": "… поки наступний принт приходить протягом мс", "… and stays within N ticks of the first price": "… і в межах N тіків від першої ціни", "An opposite print ends the trade": "Принт протилежної сторони завершує угоду", "Show how many prints were combined": "Показувати, скільки принтів об’єднано", "Line over the prices a combined trade swept": "Лінія через ціни, які пройшла об’єднана угода", "Toolbar position: right, left or floating": "Панель: справа, зліва або плаваюча", "Right side": "Справа", "Left side": "Зліва", "Floating": "Плаваюча", "Reopen closed window": "Відкрити закрите вікно", "Save a snapshot now": "Зберегти копію зараз", "Export to a file…": "Експорт у файл…", "Import a file…": "Імпорт із файлу…", "Restore": "Відновити", "Download": "Завантажити", "Click again to restore": "Натисніть ще раз, щоб відновити", "No snapshots yet.": "Копій ще немає.", "Saved": "Збережено", "Why": "Причина", "page opened": "сторінку відкрито", "every 5 minutes": "кожні 5 хвилин", "saved by you": "збережено вами", "before restoring a backup": "перед відновленням копії", "Recently deleted": "Нещодавно видалені", "Restore all": "Відновити всі", "Empty the bin": "Очистити кошик", "Deleted": "Видалено", "Days of history (TPO, profiles)": "Днів історії (TPO, профілі)", "Binance market": "Ринок Binance", "USDⓈ-M futures (perpetual)": "USDⓈ-M ф’ючерси (безстрокові)", "Spot": "Спот", "Binance · crypto, real data (live)": "Binance · крипта, реальні дані (наживо)", "Merge from here to the latest": "Об’єднати звідси до останнього", "Undo the joins in this profile": "Скасувати об’єднання в цьому профілі", "Merge the last…": "Об’єднати останні…", "All profiles (one composite)": "Усі профілі (один композит)", "Labels and info box": "Підписи та інфо-блок", "Price tags on the right edge": "Цінові мітки справа", "Live P&L band from the fill": "Смуга P&L від входу", "Best / worst price reached (MFE / MAE)": "Найкраща / найгірша ціна (MFE / MAE)", "Size by risk to the stop, $ (0 = use contracts)": "Розмір за ризиком до стопу, $ (0 = контракти)", "Three in a row": "Три в ряд", "Four in a row": "Чотири в ряд", "One left, two in the middle, one right": "Одне зліва, два посередині, одне справа", "Layout: 1 · 2 · 1 (left, two in the middle, right)": "Розкладка: 1 · 2 · 1 (зліва, два посередині, справа)", "No closed windows to reopen": "Немає закритих вікон", "Window reopened": "Вікно відкрито знову", "Data…": "Дані…"});
 const UK_RX=[
   [/^Switch to live Binance data \(real (\w+) prices\)$/,'Перейти на живі дані Binance (реальні ціни $1)'],
   [/^Window (\d+)$/,'Вікно $1'],[/^Indicators · Window (\d+) \((.+)\)$/,'Індикатори · Вікно $1 ($2)'],[/^Chart Properties · Window (\d+)$/,'Властивості графіка · Вікно $1'],
@@ -7994,7 +8138,7 @@ function paletteItems(){
     for(const k of Object.keys(CT_BUILTIN)) add(`Template: ${k}`,()=>applyChartTpl(P,CT_BUILTIN[k]));
   }
   for(const g of TOOL_GROUPS) for(const t of g) add(`Draw: ${TOOL_NAME(t)}`,()=>setTool(t));
-  for(const [l,n] of [['l1','1 window'],['l2v','2 side by side'],['l2h','2 stacked'],['l3','3 windows'],['l4','4 windows'],['l5','5 windows'],['l6','6 windows'],['l7','7 windows'],['l8','8 windows']]) add(`Layout: ${n}`,()=>setLayout(l));
+  for(const [l,n] of [['l1','1 window'],['l2v','2 side by side'],['l2h','2 stacked'],['l3','3 windows'],['l4','4 windows'],['l4m','1 · 2 · 1 (left, two in the middle, right)'],['l5','5 windows'],['l6','6 windows'],['l7','7 windows'],['l8','8 windows']]) add(`Layout: ${n}`,()=>setLayout(l));
   for(const k of Object.keys(WSP.list)) add(`Workspace: ${k}`,()=>switchWorkspace(k));
   add('New workspace…',()=>openWorkspaceDialog('new'));
   add('Colours…',openColors);
@@ -8439,6 +8583,7 @@ const DEFAULTS=[
 const LAYOUTS={
   l1:{c:1,r:1,a:[[1,1]]}, l2v:{c:2,r:1,a:[[1,1],[1,2]]}, l2h:{c:1,r:2,a:[[1,1],[2,1]]},
   l3:{c:2,r:2,a:[[1,1],[2,1],[1,2,2]]}, l4:{c:2,r:2,a:[[1,1],[1,2],[2,1],[2,2]]},
+  l4m:{c:3,r:2,a:[[1,1,2],[1,2],[2,2],[1,3,2]],fc:[.45,.3,.25]},   // 1 | 2 | 1: left and right full height, two stacked in the middle
   l3r:{c:3,r:1,a:[[1,1],[1,2],[1,3]]}, l4r:{c:4,r:1,a:[[1,1],[1,2],[1,3],[1,4]]}, l3c:{c:1,r:3,a:[[1,1],[2,1],[3,1]]},
   l5:{c:3,r:2,a:[[1,1,2],[1,2],[1,3],[2,2],[2,3]]}, l6:{c:3,r:2,a:[[1,1],[1,2],[1,3],[2,1],[2,2],[2,3]]},
   l7:{c:4,r:2,a:[[1,1,2],[1,2],[1,3],[1,4],[2,2],[2,3],[2,4]]}, l8:{c:4,r:2,a:[[1,1],[1,2],[1,3],[1,4],[2,1],[2,2],[2,3],[2,4]]},
@@ -8446,13 +8591,13 @@ const LAYOUTS={
 const COUNT=Object.fromEntries(Object.entries(LAYOUTS).map(([k,x])=>[k,x.a.length])), FOR={1:'l1',2:'l2v',3:'l3',4:'l4',5:'l5',6:'l6',7:'l7',8:'l8'};
 const MAXW=8;
 // the layout for n docked windows; windows in a row stay in a row (up to 4)
-const layoutFor=n=>{const L=LAYOUTS[layout]; if(L&&L.r===1&&n<=4) return ['l1','l1','l2v','l3r','l4r'][n]; if(L&&L.c===1&&n<=3) return ['l1','l1','l2h','l3c'][n]; return FOR[n]||'l1'};
+const layoutFor=n=>{const L=LAYOUTS[layout]; if(COUNT[layout]===n) return layout; if(L&&L.r===1&&n<=4) return ['l1','l1','l2v','l3r','l4r'][n]; if(L&&L.c===1&&n<=3) return ['l1','l1','l2h','l3c'][n]; return FOR[n]||'l1'};
 let FRAC={};   // layout → {c:[fractions], r:[fractions]}
 const docked=()=>panes.filter(P=>!P.S.float&&!P.S.min);
 const shown=()=>panes.filter(P=>!P.S.min);
 // after loading: at least one window on screen and at least one that is not floating
 function fixPanes(){if(!panes.length) return; if(!shown().length) panes[0].S.min=false; if(!panes.some(P=>!P.S.float)) panes[0].S.float=null}
-const fracOf=l=>{const L=LAYOUTS[l], f=FRAC[l]; return {c:f&&f.c&&f.c.length===L.c?f.c:Array(L.c).fill(1/L.c),r:f&&f.r&&f.r.length===L.r?f.r:Array(L.r).fill(1/L.r)}};
+const fracOf=l=>{const L=LAYOUTS[l], f=FRAC[l]; return {c:f&&f.c&&f.c.length===L.c?f.c:L.fc||Array(L.c).fill(1/L.c),r:f&&f.r&&f.r.length===L.r?f.r:Array(L.r).fill(1/L.r)}};
 /* ---------- window layout as a split tree (29.10): every docked window is a leaf; a node puts its children side by side
    ('h') or stacked ('v') with fractions. + Window asks where the new one goes: right / left / above / below the active one.
    Each splitter between two neighbours can be dragged; double-click makes that group equal. ---------- */
@@ -9203,7 +9348,7 @@ function ssRender(m){
     ssSyms(SSP);
   }else if(m==='win'){
     const l=el_('div','sslist'); SSP.appendChild(l);
-    for(const [k,n] of [['l1','One window'],['l2v','Two side by side'],['l3r','Three in a row'],['l3','Three windows'],['l4','Four windows']]) ssBtn('ssopt','',()=>{ssHide(); setLayout(k)},l).textContent=n;
+    for(const [k,n] of [['l1','One window'],['l2v','Two side by side'],['l3r','Three in a row'],['l3','Three windows'],['l4','Four windows'],['l4m','One left, two in the middle, one right']]) ssBtn('ssopt','',()=>{ssHide(); setLayout(k)},l).textContent=n;
     const b=ssBtn('ssopt','<span>Reopen closed window</span><span class="k">Ctrl+Shift+T</span>',()=>{ssHide(); reopenClosed()},l);
     SSP.appendChild(el_('p','ssnote',`Changes the layout of the workspace “${WSP.cur}”.`));
   }else if(m==='ws'){
