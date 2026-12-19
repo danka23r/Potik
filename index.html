@@ -595,6 +595,26 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
 .sschip{font-family:var(--f-num);font-size:12px;padding:8px 12px;min-height:34px;border-radius:6px;border:1px solid var(--line);color:var(--text)}
 .sschip:hover{border-color:#ffffff40}
 .sschip[aria-pressed="true"]{background:var(--mag);border-color:var(--mag);color:var(--onacc,#fff)}
+/* 19.12: New window — the square: a small copy of the screen, windows are dragged into it */
+.dzt{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+.dzt .sstile{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.dzt .sstile svg{height:44px}
+.dzsq{position:relative;margin:12px auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.dzb{position:absolute;display:flex;align-items:flex-start;gap:6px;padding:4px 4px 4px 8px;border:1px solid var(--line);border-radius:4px;background:var(--bar);color:var(--text);font-size:12px;line-height:18px;white-space:nowrap;overflow:hidden}
+.dzb{cursor:grab}
+.dzb.sel{border-color:var(--mag)}
+.dzb.drag,.dzt .drag{opacity:.5;cursor:grabbing}
+.dzb>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dzb>small{color:var(--muted);font-size:12px;overflow:hidden}
+.dzx{display:grid;place-items:center;flex:none;width:18px;height:18px;margin-left:auto;border-radius:4px;color:var(--muted)}
+.dzx:hover{background:color-mix(in srgb,var(--text,#e3e5e8) 16%,var(--bar,#131417));color:var(--text)}
+.dzx svg{width:11px;height:11px}
+.dzs{position:absolute;z-index:2;border-radius:4px}
+.dzs.col{cursor:col-resize}.dzs.row{cursor:row-resize}
+.dzs:hover,.dzs:active{background:rgba(255,255,255,.14)}
+.dzhl{position:absolute;z-index:4;pointer-events:none;border:1px solid var(--mag);border-radius:4px;background:color-mix(in srgb,var(--mag) 28%,transparent)}
+.dzno{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;pointer-events:none}
+.dzgh{position:fixed;z-index:5;pointer-events:none;padding:4px 10px;border:1px solid var(--mag);border-radius:4px;background:var(--bar);color:var(--text);font-size:12px}
 .sslist{display:flex;flex-direction:column;gap:2px}
 .ssopt{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 12px;min-height:44px;border-radius:8px;color:var(--text);text-align:left;font-size:13px}
 .ssopt:hover{background:#ffffff0d}
@@ -769,9 +789,10 @@ textarea.code{display:block;width:100%;min-height:260px;resize:vertical;backgrou
 .ptd{font-size:9px;flex:none}
 .ptp{font-size:13px;color:var(--text);flex:none;font-variant-numeric:tabular-nums}
 .ptc{font-size:13px;overflow:hidden;text-overflow:clip;min-width:0;flex:0 1 auto;font-variant-numeric:tabular-nums}
-.ptx{display:grid;place-items:center;flex:none;width:22px;height:22px;margin-left:auto;border-radius:4px;color:var(--muted)}
-.ptx:hover{background:color-mix(in srgb,var(--text,#e3e5e8) 16%,var(--bar,#131417));color:var(--text)}
-.ptx svg{width:11px;height:11px}
+.ptx,.pta{display:grid;place-items:center;flex:none;width:22px;height:22px;margin-left:auto;border-radius:4px;color:var(--muted)}
+.pta+.ptx{margin-left:-6px}
+.ptx:hover,.pta:hover{background:color-mix(in srgb,var(--text,#e3e5e8) 16%,var(--bar,#131417));color:var(--text)}
+.ptx svg,.pta svg{width:11px;height:11px}
 #addw{border:0;border-left:1px solid var(--line);border-radius:0;width:40px;height:22px;margin-left:4px;padding-left:2px;font-size:20px;color:var(--muted);background:none}
 #addw:hover{color:var(--text)}
 /* 20.11: favourites — a thin strip that fits inside a window's 30 px header row (snaps there). Grey icons like TradingView (white on hover),
@@ -7998,6 +8019,7 @@ UK_RX.push([/^Indicators · (.+)$/,'Індикатори · $1']);
 Object.assign(UK,{"Add a chart to this screen":"Додати графік на цей екран","Duplicate tab":"Дублювати вкладку","Close other tabs":"Закрити інші вкладки","window":"вікно","windows":"вікон","Tab closed · right click a tab → Reopen closed tab":"Вкладку закрито · ПКМ по вкладці → Відновити закриту вкладку"});
 
 Object.assign(UK,{"New tab":"Нова вкладка","Duplicate this tab":"Дублювати цю вкладку","Reopen closed tab":"Відновити закриту вкладку","New window in this tab…":"Нове вікно в цій вкладці…","New tab or window":"Нова вкладка або вікно","Close tab":"Закрити вкладку","Tab name":"Назва вкладки","Tabs":"Вкладки","Show":"Показати","Rename":"Перейменувати","Duplicate":"Дублювати","This is the only tab":"Це єдина вкладка","A tab with this name already exists":"Вкладка з такою назвою вже є"});
+Object.assign(UK,{"Drag a window into the square: it will stand on the screen the same way. At the edge of the square it takes the whole height or width. Drag the blocks to move them and the lines between them to resize. A click on a window adds it on the right.":"Перетягніть вікно у квадрат: так воно й стане на екрані. Біля краю квадрата воно займе всю висоту або ширину. Блоки можна переставляти, а межі між ними тягнути. Клік по вікну додає його справа.","Drag a window here":"Перетягніть вікно сюди","Remove from the layout":"Прибрати з макета","Screen layout":"Макет екрана","Done":"Готово"});
 UK_RX.push([/^Tab “(.+)” closed · \+ → Reopen closed tab$/,'Вкладку «$1» закрито · + → Відновити закриту вкладку']);
 
 Object.assign(UK,{"DOM beside the chart":"Стакан біля графіка","Window":"Вікно","Show as":"Показати як"});
@@ -8604,7 +8626,7 @@ const shown=()=>panes.filter(P=>!P.S.min);
 function fixPanes(){if(!panes.length) return; if(!shown().length) panes[0].S.min=false; if(!panes.some(P=>!P.S.float)) panes[0].S.float=null}
 const fracOf=l=>{const L=LAYOUTS[l], f=FRAC[l]; return {c:f&&f.c&&f.c.length===L.c?f.c:L.fc||Array(L.c).fill(1/L.c),r:f&&f.r&&f.r.length===L.r?f.r:Array(L.r).fill(1/L.r)}};
 /* ---------- window layout as a split tree (29.10): every docked window is a leaf; a node puts its children side by side
-   ('h') or stacked ('v') with fractions. + Window asks where the new one goes: right / left / above / below the active one.
+   ('h') or stacked ('v') with fractions.
    Each splitter between two neighbours can be dragged; double-click makes that group equal. ---------- */
 let TREE=null;
 const leafs=n=>!n?[]:n.p!=null?[n.p]:n.k.flatMap(leafs);
@@ -8639,14 +8661,17 @@ function syncTree(){
   for(const u of leafs(TREE)) if(!ids.includes(u)) TREE=treeRemove(TREE,u);
   for(const u of ids) if(!leafs(TREE).includes(u)){const L_=leafs(TREE), t=active&&L_.includes(active.S.uid)?active.S.uid:L_[L_.length-1]; TREE=treeInsert(TREE,t,u,'right')}
 }
-function layoutRects(){
-  const cs=getComputedStyle(ws), pv=v=>{const n=parseFloat(v); return isNaN(n)?4:n}, pl=pv(cs.paddingLeft), pr=pv(cs.paddingRight), pt=pv(cs.paddingTop), pb=pv(cs.paddingBottom), G=4;
+// rectangles of a tree inside x,y,w,h with gaps G: out — window → place, splits — the borders that can be dragged
+function treeRects(t,x0,y0,w0,h0,G){
   const out=new Map(), splits=[];
   const rec=(n,x,y,w,h)=>{if(n.p!=null){out.set(n.p,{x,y,w,h}); return}
     const H=n.d==='h', tot=Math.max(1,(H?w:h)-G*(n.k.length-1)); let o=H?x:y;
     n.k.forEach((c,i)=>{const s=tot*n.f[i]; if(H) rec(c,o,y,s,h); else rec(c,x,o,w,s); o+=s; if(i<n.k.length-1){splits.push({n,i,H,pos:o+G/2,x,y,w,h,tot}); o+=G}})};
-  if(TREE) rec(TREE,pl,pt,Math.max(0,ws.clientWidth-pl-pr),Math.max(0,ws.clientHeight-pt-pb));
-  return {out,splits};
+  if(t) rec(t,x0,y0,w0,h0); return {out,splits};
+}
+function layoutRects(){
+  const cs=getComputedStyle(ws), pv=v=>{const n=parseFloat(v); return isNaN(n)?4:n}, pl=pv(cs.paddingLeft), pr=pv(cs.paddingRight), pt=pv(cs.paddingTop), pb=pv(cs.paddingBottom);
+  return treeRects(TREE,pl,pt,Math.max(0,ws.clientWidth-pl-pr),Math.max(0,ws.clientHeight-pt-pb),4);
 }
 function applyLayout(){
   syncTree(); const {out,splits}=layoutRects();
@@ -8673,26 +8698,131 @@ function placeSplitters(splits){
     });
   }
 }
-// + Window (29.10): the same choice as the start screen (Chart, Heatmap, Footprint, DOM, TPO) and where it goes
-const ADDW_SIDES=[['right','Right'],['left','Left'],['top','Above'],['bottom','Below'],['float','Floating']];
-let ADDW_SIDE='right'; try{ADDW_SIDE=localStorage.getItem('potik.addw.side')||'right'}catch(e){}
+// + Window (29.10): the same choice as the start screen (Chart, Heatmap, Footprint, DOM, TPO)
+/* 19.12: New window is a square, a small copy of the screen. Windows are dragged into it, moved and resized there; the screen itself
+   changes only on Done. The dz* functions work on a draft tree and never change the tree they are given.
+   A drop place (at): {target,side} — half of that block, {outer:side} — the whole height / width at the edge of the square. */
+// a clean copy: fractions add up to 1, a node inside a node of the same direction is merged into it, single children are lifted
+function dzNorm(n){
+  if(!n) return null; if(n.p!=null) return {p:n.p};
+  const s=n.f.reduce((a,b)=>a+b,0)||1, k=[], f=[];
+  n.k.forEach((c,i)=>{const q=dzNorm(c), w=n.f[i]/s; if(!q) return; if(q.d===n.d) q.k.forEach((x,j)=>{k.push(x); f.push(w*q.f[j])}); else{k.push(q); f.push(w)}});
+  return !k.length?null:k.length===1?k[0]:tNorm({d:n.d,k,f});
+}
+const dzRemove=(t,id)=>dzNorm(treeRemove(t,id));
+const dzDir=side=>side==='left'||side==='right'?'h':'v';
+const dzShare=(t,side)=>t.d===dzDir(side)?1/(t.k.length+1):.5;   // how much of the square a window dropped at its edge gets
+const dzEdge=(t,target,id,side)=>dzNorm(treeInsert(dzNorm(t),target,id,side));
+function dzOuter(t,id,side){
+  const c=dzNorm(t), leaf={p:id}; if(!c) return leaf;
+  const s=dzShare(c,side), same=c.d===dzDir(side), k=same?c.k:[c], f=(same?c.f:[1]).map(x=>x*(1-s)), i=side==='right'||side==='bottom'?k.length:0;
+  k.splice(i,0,leaf); f.splice(i,0,s); return tNorm({d:dzDir(side),k,f});
+}
+// put a window (new or already in the tree) at a drop place
+function dzPut(t,id,at){
+  const r=dzRemove(t,id); if(!r) return {p:id};
+  if(at.outer) return dzOuter(r,id,at.outer);
+  if(at.target===id) return dzNorm(t);
+  return leafs(r).includes(at.target)?dzEdge(r,at.target,id,at.side):dzOuter(r,id,at.side||'right');
+}
+// where a window (id; null for a new one) lands when it is let go at x,y of a W × H square; hl — the place to highlight.
+// Near an edge of the square, or past it (well past at the left / right, a little above / below), it gets the whole height / width
+const DZ_PAST={x:240,y:10};
+function dzDrop(t,id,x,y,W,H,G){
+  if(x<-DZ_PAST.x||y<-DZ_PAST.y||x>W+DZ_PAST.x||y>H+DZ_PAST.y) return null;
+  const r=dzRemove(t,id); if(!r) return t?null:{at:{outer:'right'},hl:{x:0,y:0,w:W,h:H}};
+  const near=(x,y,w,h)=>[['left',x/w],['right',1-x/w],['top',y/h],['bottom',1-y/h]].reduce((a,b)=>b[1]<a[1]?b:a)[0];
+  const half=(b,side,s)=>({x:side==='right'?b.x+b.w*(1-s):b.x,y:side==='bottom'?b.y+b.h*(1-s):b.y,w:dzDir(side)==='h'?b.w*s:b.w,h:dzDir(side)==='v'?b.h*s:b.h});
+  const past=x<0||y<0||x>W||y>H, cx=clamp(x,0,W), cy=clamp(y,0,H), bx=clamp(W*.12,36,64), by=clamp(H*.12,36,64);
+  for(const [p,b] of treeRects(t,0,0,W,H,G).out){if(cx<b.x-G||cx>b.x+b.w+G||cy<b.y-G||cy>b.y+b.h+G) continue;
+    // the edge zone takes at most a third of the block that stands there, the rest of the block stays a place of its own
+    const zx=Math.min(bx,b.w/3), zy=Math.min(by,b.h/3), o=[['left',b.x<1?x/zx:1],['right',b.x+b.w>W-1?(W-x)/zx:1],['top',b.y<1?y/zy:1],['bottom',b.y+b.h>H-1?(H-y)/zy:1]].reduce((a,b)=>b[1]<a[1]?b:a);
+    if(past||r.k&&o[1]<1) return p===id&&(dzDir(o[0])==='h'?b.h>H-1:b.w>W-1)?null:{at:{outer:o[0]},hl:half({x:0,y:0,w:W,h:H},o[0],dzShare(r,o[0]))};   // null: it already stands there
+    if(p===id) return null;
+    const side=near(x-b.x,y-b.y,b.w||1,b.h||1); return {at:{target:p,side},hl:half(b,side,.5)}}
+  return null;
+}
+function dzName(view,ind){const I=ind||{}; return {tpo:'TPO',dom:'DOM',tape:'Time & Sales',acct:'Account',term:L2t('Terminal','Термінал')}[view]||(I.fp&&I.fp.on&&I.fp.view!=='zoom'?'Footprint':I.heat&&I.heat.on?'Heatmap':'Chart')}
 function openAddWindow(){
-  if(docked().length>=MAXW&&panes.length>=MAXW){toast(`Up to ${MAXW} windows`,'info'); return}
-  const tgt=active&&!active.S.float&&!active.S.min?active:docked()[0];
+  if(!dlg.hidden) closeDialog(true);
+  const base=docked(), others=panes.length-base.length, items=new Map(), G=4;
+  const sub=c=>c.view==='chart'||c.view==='tpo'?btLabel(c.bt):'';
+  for(const P of base) items.set(P.S.uid,{P,name:dzName(P.S.view,P.S.ind),num:panes.indexOf(P)+1,sub:sub(P.S)});
+  let tree=dzNorm(treeFor({tree:TREE})), seq=0, act=null, sel=active&&base.includes(active)?active.S.uid:leafs(tree)[0];
+  let sq, tiles, done, hl=null, body_;
+  const size=()=>[sq.clientWidth,sq.clientHeight], setBox=(e,r)=>Object.assign(e.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
+  const mark=r=>{if(!r){if(hl) hl.remove(); hl=null; return} if(!hl){hl=el_('div','dzhl'); sq.appendChild(hl)} setBox(hl,r)};
+  const select=id=>{sel=act=id; sq.querySelectorAll('.dzb').forEach(b=>b.classList.toggle('sel',b.dataset.id===id))};
+  // drag a tile or a block; drop(at) is called when it is let go over a place
+  const grab=(el,id,name,drop)=>el.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||e.target.closest('.dzx')) return; el._drag=false; el.setPointerCapture(e.pointerId);
+    let on_=false, to=null, gh=null;
+    const mv=ev=>{if(ev.pointerId!==e.pointerId) return; if(!on_){if(Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<5) return; on_=el._drag=true; el.classList.add('drag'); gh=el_('div','dzgh',name); dlgBox.appendChild(gh)}
+      gh.style.left=ev.clientX+12+'px'; gh.style.top=ev.clientY+12+'px';
+      const r=sq.getBoundingClientRect(), [W,H]=size(), still=id&&Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<24;   // a block moved only a little stays where it is
+      to=still?null:dzDrop(tree,id,ev.clientX-r.left-sq.clientLeft,ev.clientY-r.top-sq.clientTop,W,H,G); mark(to&&to.hl)};
+    const end=ev=>{if(ev.pointerId!==e.pointerId) return; el.removeEventListener('pointermove',mv); for(const t of ['pointerup','pointercancel','lostpointercapture']) el.removeEventListener(t,end);
+      el.classList.remove('drag'); if(gh) gh.remove(); mark(null); setTimeout(()=>{el._drag=false},0); if(ev.type==='pointerup'&&on_&&to&&sq.isConnected) drop(to.at)};
+    el.addEventListener('pointermove',mv); for(const t of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(t,end);
+  });
+  const add=(k,at)=>{
+    if(leafs(tree).length+others>=MAXW){toast(`Up to ${MAXW} windows`,'info'); return}
+    const cfg=JSON.parse(JSON.stringify(SS_WS[k].lay().panes[0])), id='+'+(++seq); items.set(id,{cfg,name:SS_WS[k].name,sub:sub(cfg)}); act=id;
+    tree=dzPut(tree,id,at||{outer:'right'}); sel=id; render();   // a click: a new column of the whole height on the right
+  };
+  const drop_=id=>{tree=dzRemove(tree,id); if(sel===id) sel=leafs(tree)[0]; if(act===id) act=sel||null; render()};
+  const card=(id,cls)=>{const it=items.get(id), b=el_('div',cls); b.dataset.id=id; if(it.num) b.appendChild(el_('small',null,it.num)); b.appendChild(el_('span',null,it.name)); if(it.sub) b.appendChild(el_('small',null,it.sub));
+    const x=el_('button','dzx'); x.type='button'; x.title='Remove from the layout'; x.setAttribute('aria-label',x.title); x.innerHTML=WICON.x; x.addEventListener('click',()=>drop_(id)); b.appendChild(x); sq.appendChild(b); return b};
+  function render(){
+    sq.innerHTML=''; hl=null; done.disabled=!tree;
+    if(!tree) sq.appendChild(el_('div','dzno','Drag a window here'));
+    for(const id of leafs(tree)){const b=card(id,'dzb'+(id===sel?' sel':'')); b.tabIndex=0; b.addEventListener('focus',()=>select(id)); b.addEventListener('pointerdown',e=>{if(!e.target.closest('.dzx')) select(id)});
+      grab(b,id,items.get(id).name,at=>{tree=dzPut(tree,id,at); render()})}
+    treeRects(tree,0,0,...size(),G).splits.forEach((sp,i)=>{
+      const s=el_('div','dzs '+(sp.H?'col':'row')); s.title='Drag to resize · double-click to make equal'; sq.appendChild(s);
+      s.addEventListener('dblclick',()=>{sp.n.f=sp.n.k.map(()=>1/sp.n.k.length); place()});
+      s.addEventListener('pointerdown',e=>{
+        if(e.button!==0||!e.isPrimary) return; e.preventDefault(); s.setPointerCapture(e.pointerId);
+        const n=sp.n, j=sp.i, a0=n.f[j], b0=n.f[j+1], p0=sp.H?e.clientX:e.clientY, tot=treeRects(tree,0,0,...size(),G).splits[i].tot, min=(sp.H?160:110)/(tot*(ws.clientWidth||1200)/(size()[0]||1));   // the same smallest size as on the screen
+        const mv=ev=>{const d=((sp.H?ev.clientX:ev.clientY)-p0)/tot, a=clamp(a0+d,Math.min(min,(a0+b0)/2),Math.max(a0+b0-min,(a0+b0)/2)); n.f[j]=a; n.f[j+1]=a0+b0-a; place()};
+        const up=()=>{s.removeEventListener('pointermove',mv); s.removeEventListener('lostpointercapture',up)};   // comes after pointerup and pointercancel alike
+        s.addEventListener('pointermove',mv); s.addEventListener('lostpointercapture',up);
+      });
+    });
+    place();
+  }
+  function place(){
+    const [W,H]=size(), {out,splits}=treeRects(tree,0,0,W,H,G), ss=sq.querySelectorAll('.dzs');
+    sq.querySelectorAll('.dzb').forEach(b=>setBox(b,out.get(b.dataset.id)));
+    splits.forEach((sp,i)=>setBox(ss[i],sp.H?{x:sp.pos-4,y:sp.y,w:8,h:sp.h}:{x:sp.x,y:sp.pos-4,w:sp.w,h:8}));
+  }
+  // the shape of the screen, as large as fits into the dialog without scrolling
+  const fit=()=>{
+    sq.style.height='0'; const asp=clamp((ws.clientWidth||1200)/(ws.clientHeight||700),.6,3), W=tiles.clientWidth, room=Math.min(640,innerHeight*.9)-(dlgBox.offsetHeight-body_.offsetHeight)-body_.scrollHeight;
+    const h=Math.max(150,Math.min(room,W/asp)); sq.style.height=Math.floor(h)+'px'; sq.style.width=Math.floor(Math.min(W,h*asp))+'px';
+  };
+  const apply=()=>{
+    for(const [id,it] of items) if(it.P&&!panes.includes(it.P)) tree=dzRemove(tree,id);   // a window that is gone by now
+    closeDialog(true); if(!tree) return;
+    const keep=leafs(tree); unmax();
+    for(const id of keep){const it=items.get(id); if(!it.P) it.P=addPane(it.cfg)}   // new ones first: the last window cannot be closed
+    for(const P of base) if(!keep.includes(P.S.uid)) closePane(P,true);
+    const real=n=>n.p!=null?{p:items.get(n.p).P.S.uid}:{d:n.d,k:n.k.map(real),f:n.f};
+    TREE=real(tree); layout=layoutFor(docked().length); const A=act&&items.get(act).P; if(A&&panes.includes(A)) setActive(A); updateChrome();
+  };
   openDialog('New window',body=>{
-    body.appendChild(el_('p','idesc','Pick what to open. It goes next to the active window, on the side chosen below.'));
-    const tiles=el_('div','sstiles'); body.appendChild(tiles);
+    body_=body;
+    body.appendChild(el_('p','idesc','Drag a window into the square: it will stand on the screen the same way. At the edge of the square it takes the whole height or width. Drag the blocks to move them and the lines between them to resize. A click on a window adds it on the right.'));
+    tiles=el_('div','sstiles dzt'); body.appendChild(tiles);
     for(const k of ['chart','heat','fp','dom','tpo']){
       const b=el_('button','sstile'); b.type='button'; b.innerHTML=`<svg class="ssg" viewBox="0 0 140 70" aria-hidden="true">${SS_PIC[k]}</svg><span></span>`; b.querySelector('span').textContent=SS_WS[k].name;
-      b.addEventListener('click',()=>{closeDialog(true); const c=JSON.parse(JSON.stringify(SS_WS[k].lay().panes[0])), side=ADDW_SIDE;
-        if(side==='float'){const r=ws.getBoundingClientRect(); c.float={x:Math.max(0,r.width/2-320),y:40,w:640,h:440}}
-        const P=addPane(c); if(side!=='float') TREE=treeInsert(TREE,tgt&&tgt.S.uid,P.S.uid,side); setActive(P); updateChrome()});
-      tiles.appendChild(b);
+      b.addEventListener('click',()=>{if(!b._drag) add(k)}); grab(b,null,SS_WS[k].name,at=>add(k,at)); tiles.appendChild(b);
     }
-    const row=el_('div','ssrow'); row.appendChild(el_('b',null,'Where')); body.appendChild(row);
-    for(const [v,t] of ADDW_SIDES){const b=el_('button','sschip',t); b.type='button'; b.setAttribute('aria-pressed',v===ADDW_SIDE);
-      b.addEventListener('click',()=>{ADDW_SIDE=v; try{localStorage.setItem('potik.addw.side',v)}catch(e){} row.querySelectorAll('.sschip').forEach(x=>x.setAttribute('aria-pressed',x===b))}); row.appendChild(b)}
+    sq=el_('div','dzsq'); sq.setAttribute('role','group'); sq.setAttribute('aria-label','Screen layout'); body.appendChild(sq);
+    const foot=el_('div','dact'), no=el_('button','btn2','Cancel'); done=el_('button','btn2','Done'); no.type=done.type='button'; no.addEventListener('click',()=>closeDialog(true)); done.addEventListener('click',apply); foot.append(done,no); body.appendChild(foot);
   });
+  trNode(dlgBox); fit(); render();   // translated first: the length of the text decides how much room is left
+  const rs=()=>{if(!sq.isConnected){window.removeEventListener('resize',rs); return} fit(); place()}; window.addEventListener('resize',rs);
 }
 /* ---------- window controls: minimize to the top bar, maximize / restore, float / dock, close ----------
    A floating window moves by its header (snaps to the workspace edges) and resizes from every edge and corner.
@@ -8932,7 +9062,8 @@ function renderPtabs(){const box=$('#ptabs'); if(!box) return; box.innerHTML='';
     const o=n===WSP.cur?null:WSP.list[n], cnt=n===WSP.cur?docked().length:((o&&o.panes)||[]).length; t.title=`${TAB_SYM} · ${cnt} ${cnt===1?'window':'windows'}`;
     t.innerHTML=tabIcon(); t.append(el_('span','ptl',TAB_SYM),el_('span','ptd'),el_('span','ptp'),el_('span','ptc'));
     const x=el_('button','ptx'); x.type='button'; x.title='Close tab'; x.setAttribute('aria-label','Close tab'); x.innerHTML='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
-    t.appendChild(x); box.appendChild(t)}
+    const a=el_('button','pta'); a.type='button'; a.title='New window'; a.setAttribute('aria-label','New window'); a.innerHTML='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M6 2v8M2 6h8"/></svg>';
+    t.append(a,x); box.appendChild(t)}
   ptabTick(true); const on=box.querySelector('.ptab.on'); if(on) on.scrollIntoView({block:'nearest',inline:'nearest'})}
 let PTAB_T=0;
 function ptabTick(force){const n=performance.now(); if(!force&&n-PTAB_T<500) return; PTAB_T=n; if(!READY||D.last==null) return;
@@ -8943,8 +9074,8 @@ function ptabTick(force){const n=performance.now(); if(!force&&n-PTAB_T<500) ret
 function tabNewHere(){   // a new tab with one chart like the first chart of this tab (same timeframe and indicators)
   const cur=layoutObj(), c0=(cur.panes||[]).find(q=>q.view==='chart'), pane=c0?JSON.parse(JSON.stringify(c0,(k,v)=>k[0]==='_'?undefined:v)):SS_WS.chart.lay().panes[0];
   delete pane.uid; pane.float=null; pane.min=false; tabOpen(wsUnique('Tab'),{layout:'l1',fr:{},panes:[pane]})}
-{const box=$('#ptabs'); let dr=null;
-  box.addEventListener('pointerdown',e=>{const t=e.target.closest('.ptab'); if(!t||e.button!==0||e.target.closest('.ptx,input')) return; dr={t,x:e.clientX,moved:false}; t.setPointerCapture(e.pointerId)});
+{const box=$('#ptabs'); let dr=null; const addIn=n=>{if(n!==WSP.cur) switchWorkspace(n,true); openAddWindow()};
+  box.addEventListener('pointerdown',e=>{const t=e.target.closest('.ptab'); if(!t||e.button!==0||e.target.closest('.ptx,.pta,input')) return; dr={t,x:e.clientX,moved:false}; t.setPointerCapture(e.pointerId)});
   box.addEventListener('pointermove',e=>{if(!dr) return; if(!dr.moved&&Math.abs(e.clientX-dr.x)<5) return; dr.moved=true; dr.t.classList.add('drag');
     const tabs=[...box.querySelectorAll('.ptab')].filter(x=>x!==dr.t); let before=null; for(const x of tabs){const r=x.getBoundingClientRect(); if(e.clientX<r.left+r.width/2){before=x; break}}
     if(before!==dr.t.nextSibling) box.insertBefore(dr.t,before)});
@@ -8952,11 +9083,12 @@ function tabNewHere(){   // a new tab with one chart like the first chart of thi
     if(d.moved){WSP.order=[...box.querySelectorAll('.ptab')].map(x=>x.dataset.n); saveWsp(); return}
     if(d.t.dataset.n!==WSP.cur) switchWorkspace(d.t.dataset.n,true)});
   box.addEventListener('pointercancel',()=>{if(dr) dr.t.classList.remove('drag'); dr=null});
-  box.addEventListener('click',e=>{const x=e.target.closest('.ptx'); if(x){e.stopPropagation(); tabClose(x.closest('.ptab').dataset.n)}});
+  box.addEventListener('click',e=>{const x=e.target.closest('.ptx'); if(x){e.stopPropagation(); tabClose(x.closest('.ptab').dataset.n); return}
+    const a=e.target.closest('.pta'); if(a){e.stopPropagation(); addIn(a.closest('.ptab').dataset.n)}});   // 19.12: + beside the × = a window in this tab
   box.addEventListener('auxclick',e=>{const t=e.target.closest('.ptab'); if(t&&e.button===1){e.preventDefault(); tabClose(t.dataset.n)}});
-  box.addEventListener('keydown',e=>{const t=e.target.closest('.ptab'); if(t&&!e.target.closest('input')&&(e.key==='Enter'||e.key===' ')){e.preventDefault(); switchWorkspace(t.dataset.n,true)}});
+  box.addEventListener('keydown',e=>{const t=e.target.closest('.ptab'); if(t&&!e.target.closest('input,.pta')&&(e.key==='Enter'||e.key===' ')){e.preventDefault(); switchWorkspace(t.dataset.n,true)}});
   box.addEventListener('contextmenu',e=>{const t=e.target.closest('.ptab'); if(!t) return; e.preventDefault(); const n=t.dataset.n, many=wsNames().length>1;
-    showMenu([{label:'Add a chart to this screen',act:()=>{if(n!==WSP.cur) switchWorkspace(n,true); openAddWindow()}},{label:'Duplicate tab',act:()=>tabDup(n)},
+    showMenu([{label:'Add a chart to this screen',act:()=>addIn(n)},{label:'Duplicate tab',act:()=>tabDup(n)},
       ...(TAB_CLOSED.length?[{label:'Reopen closed tab',act:()=>{const z=TAB_CLOSED.pop(); tabOpen(wsUnique(z.name),z.lay)}}]:[]),{sep:1},
       {label:'Close tab',danger:true,disabled:!many,act:()=>tabClose(n)},{label:'Close other tabs',disabled:!many,act:()=>{if(n!==WSP.cur) switchWorkspace(n,true); for(const m of wsNames()) if(m!==n) tabClose(m)}}],e.clientX,e.clientY)});
 }
