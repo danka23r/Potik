@@ -5069,15 +5069,14 @@ function posZones(ctx,g,d,st){
 }
 /* the rows of the daily profile (29.10) and, from 19.12 (user: «точно такий як денний, тільки щоб натягувався»), of the range profile too:
    rows fade from the start toward their tips, a hairline gap between rows and rounded tips; the value area brighter, outside it quieter,
-   the POC soft white. o.bg = first cover what is under the rows, so another profile does not shine through; o.va = the value area is already known;
-   o.solid = no gap between the rows at any zoom. Returns the value area. */
+   the POC soft white. o.bg = first cover what is under the rows, so another profile does not shine through. Returns the value area. */
 function dayRows(ctx,o){
   const {x:x0,W,rows,mx,rp,tp,yOf,pH,Q}=o;
-  const va=o.va||valueArea(rows.map(r=>r[1]+r[2]),Q.vaPct), rpx=rp*tp, gp=!o.solid&&rpx>=3?1:0, lh=Math.max(1,rpx-gp), rad=Math.min(2,lh/2);
+  const va=valueArea(rows.map(r=>r[1]+r[2]),Q.vaPct), rpx=rp*tp, gp=rpx>=3?1:0, lh=Math.max(1,rpx-gp), rad=Math.min(2,lh/2);
   const grad=(col,a1,a2)=>{const g=ctx.createLinearGradient(x0,0,x0+W,0); g.addColorStop(0,hexA(col,a1)); g.addColorStop(1,hexA(col,a2)); return g};
   const kv=(+Q.vaOp||90)/100, ko=(+Q.outOp||45)/100, gVA=grad(Q.color,.62*kv,.26*kv), gOut=grad(Q.color,.34*ko,.1*ko), gPoc=grad(Q.poc,.85,.4);
   const bar=(x,y,w,h)=>{if(w<=0) return; if(rad>=1&&w>3){ctx.beginPath(); ctx.roundRect(x,y,w,h,[0,rad,rad,0]); ctx.fill()} else ctx.fillRect(x,y,w,h)};
-  const md=o.md||1, len=(b,av)=>(o.mode==='delta'?Math.abs(av-b)/md:(b+av)/mx)*W;
+  const md=o.mode==='delta'?Math.max(1,...rows.map(r=>Math.abs(r[2]-r[1]))):1, len=(b,av)=>(o.mode==='delta'?Math.abs(av-b)/md:(b+av)/mx)*W;
   if(o.bg){ctx.fillStyle=o.bg; ctx.beginPath(); rows.forEach(([k,b,av])=>{const y=yOf(k+rp-1)-tp/2; if(y<=pH&&y+rpx>=0) ctx.rect(x0,y-.5,len(b,av),rpx+1)}); ctx.fill()}
   rows.forEach(([k,b,av],i)=>{const y=yOf(k+rp-1)-tp/2+gp/2; if(y>pH||y+lh<0) return;
     const inVA=i>=va.dn&&i<=va.up, op=inVA?.62*kv:.3*ko;
@@ -5089,19 +5088,13 @@ function dayRows(ctx,o){
 // the range volume profile: the daily profile's rows over the chosen time, in the daily profile's own settings unless «Own colour» is on; no lines, no labels
 function vprofRows(ctx,g,d,st,P){
   const tEnd=st.mode==='live'?Math.max(sim.t,d.a.t+1):Math.min(d.b.t,Math.max(sim.t,d.a.t+1)), I=P.S.ind.prof||IND_BY.prof.def;
-  const Q={color:st.own?st.color:I.color,poc:I.poc,vaOp:st.own?st.vaOp:I.vaOp,outOp:st.own?st.outOp:I.outOp,vaPct:+st.vaPct||70};
+  const Q={color:st.own?st.color:I.color,poc:I.poc,vaOp:st.own?st.vaOp:I.vaOp,outOp:st.own?st.outOp:I.outOp,vaPct:(st.own?+st.vaPct:+I.vaPct)||70};
   const v=vpData(d.a.t,tEnd,Q.vaPct); if(!v){d._hi=d._lo=null; return}
   d._hi=v.hi; d._lo=v.lo;
   const [x0,,x1]=vpBox(d,g), tp=g.tp, W=(x1-x0)*st.widthPct/100; if(x1<0||x0>g.plotW||W<1) return;
-  // 19.12 (user: «квадратики … хочу деталізовану»): always fine rows of about 2 px. Far away a row holds several ticks; up close, where one
-  // tick is taller than that, it is cut into thin rows whose length runs evenly from one tick's volume to the next (exact at each tick)
-  const rp=Math.max(1,Math.ceil(2/tp)), base=[]; let mx=1, md=1;
-  for(let k=Math.floor(v.lo/rp)*rp;k<=v.hi;k+=rp){let b=0,av=0; for(let p=Math.max(k,v.lo);p<k+rp&&p<=v.hi;p++){b+=v.vb[p-v.lo]; av+=v.va[p-v.lo]} base.push([k,b,av]); if(b+av>mx)mx=b+av; if(Math.abs(av-b)>md)md=Math.abs(av-b)}
-  const va=valueArea(base.map(r=>r[1]+r[2]),Q.vaPct), n=Math.max(1,Math.round(rp*tp/2.2)), rows=[];
-  const iA=Math.max(0,base.findIndex(r=>g.yOf(r[0]+rp)<=g.pH)-1); let iB=iA; while(iB<base.length-1&&g.yOf(base[iB][0])>=0) iB++;   // only what is on the screen
-  for(let i=iA;i<=iB;i++) for(let q=0;q<n;q++){const r=base[i], u=i===va.poc&&q===n>>1?0:(q+.5)/n-.5, z=base[i+Math.sign(u)]||r, w=Math.abs(u); rows.push([r[0]+rp*q/n,r[1]+(z[1]-r[1])*w,r[2]+(z[2]-r[2])*w])}
-  const vz={dn:(va.dn-iA)*n,up:(va.up-iA+1)*n-1,poc:(va.poc-iA)*n+(n>>1)};
-  CLRRAW--; try{dayRows(ctx,{x:x0,W,rows,mx,md,va:vz,solid:true,rp:rp/n,tp,yOf:g.yOf,pH:g.pH,Q,mode:st.vmode,cS:CLR.sell||'#da3431',cB:CLR.buy||'#1e90fc',bg:g.bg})}finally{CLRRAW++}   // the theme's colours, exactly as the daily profile gets them
+  const rp=[1,2,3,4,6,8,12,16,24,40,80,160,320].find(r=>r*tp>=2.2)||640, rows=[]; let mx=1;
+  for(let k=Math.floor(v.lo/rp)*rp;k<=v.hi;k+=rp){let b=0,av=0; for(let p=Math.max(k,v.lo);p<k+rp&&p<=v.hi;p++){b+=v.vb[p-v.lo]; av+=v.va[p-v.lo]} rows.push([k,b,av]); if(b+av>mx)mx=b+av}
+  CLRRAW--; try{dayRows(ctx,{x:x0,W,rows,mx,rp,tp,yOf:g.yOf,pH:g.pH,Q,mode:st.vmode,cS:CLR.sell||'#da3431',cB:CLR.buy||'#1e90fc',bg:g.bg})}finally{CLRRAW++}   // the theme's colours, exactly as the daily profile gets them
 }
 function lockIcon(ctx,x,y){ctx.fillStyle='#000'; ctx.fillRect(x-7,y-7,14,14); ctx.strokeStyle='#efe9f5'; ctx.lineWidth=1.3; ctx.strokeRect(x-4.5,y-1,9,6.5); ctx.beginPath(); ctx.arc(x,y-1,3,Math.PI,0); ctx.stroke()}
 // 12.12: the box of a range volume profile on a chart, as drawn: [x0, top, x1, bottom] (null before it has data)
@@ -6009,7 +6002,7 @@ function openDrawingSettings(d){
   UNDO_PREV=ser(DR);
   openDialog(d.name||TNAME[d.type],body=>{
     const f=el_('div','fields'); body.appendChild(f);
-    const look=()=>[d.st.color,d.st.vaOp,d.st.outOp].join(); let snap=false, lk=look(); buildFields(f,DFIELDS[d.type],d.st,()=>{if(!snap){snap=true; UNDO.push(UNDO_PREV); REDO.length=0}
+    const look=()=>[d.st.color,d.st.vaPct,d.st.vaOp,d.st.outOp].join(); let snap=false, lk=look(); buildFields(f,DFIELDS[d.type],d.st,()=>{if(!snap){snap=true; UNDO.push(UNDO_PREV); REDO.length=0}
       if(d.type==='vprof'&&look()!==lk){lk=look(); if(!d.st.own){d.st.own=true; const c=f.querySelector('[role=switch]'); if(c) c.setAttribute('aria-checked',true)}}   // 19.12: picking a colour here turns «Own colour» on
       // 12.12 (user: «якщо з границями — всі наступні квадрати з границями, якщо без — без»): the border switch becomes the default for new rectangles
       if(d.type==='vpz'){const H='#78aaa0', L='#d6a082'; if(d.st.kind==='lvn'&&d.st.color===H) d.st.color=L; else if(d.st.kind==='hvn'&&d.st.color===L) d.st.color=H}   // the zone keeps its colour unless it was the other zone's
