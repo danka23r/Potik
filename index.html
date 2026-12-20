@@ -1072,7 +1072,7 @@ else if(DCFG.src==='qt'&&ARCH){const A=await archLoad(DCFG.sym,ARCH.day,4);
       ARCH.n=A.n; BOOT_MSG=`Архів · ${DCFG.sym} · ${archDayName(ARCH.day)} · ${fK_(H.dayA[H.dayA.length-1]-H.dayA[H.dayA.length-2])} угод за день`}
     else BOOT_MSG=`Архів: за ${archDayName(ARCH.day)} у архіві ${DCFG.sym} немає угод цієї сесії. Працює симулятор.`}
   else BOOT_MSG=`Архів ${DCFG.sym} ${ARCH.day}: ${A.err||'день не знайдено'}. Працює симулятор.`}
-else if(DCFG.src==='qt'){const qd=clamp_(+DCFG.qtDays||5,1,30); {const m=document.getElementById('busyMsg'); if(m) m.textContent='Reading the saved Quantower history…'} const QC=await qtcLoad(DCFG.sym,qd); WSF=makeWsFeed(QT_URL(),JSON.stringify({type:'subscribe',symbol:DCFG.sym,days:qd,session:DCFG.ses,book:2,...(QC?{from:QC.lastMs+1}:{})}),{qt:true,qc:QC}); const ok=await WSF.ready; if(!ok){
+else if(DCFG.src==='qt'){const qd=clamp_(+DCFG.qtDays||5,1,30); {const m=document.getElementById('busyMsg'); if(m) m.textContent='Reading the saved Quantower history…'} const QC=await qtcLoad(DCFG.sym,qd); bootMark('cache'); WSF=makeWsFeed(QT_URL(),JSON.stringify({type:'subscribe',symbol:DCFG.sym,days:qd,session:DCFG.ses,book:2,...(QC?{from:QC.lastMs+1}:{})}),{qt:true,qc:QC}); const ok=await WSF.ready; if(!ok){
   /* 21.11: no bridge (weekend, Quantower off) → show the real prints already saved in this browser, frozen at the last one,
      instead of a simulated market. Only with nothing saved does the simulator still run. */
   const why=WSF.status; WSF.close(); WSF=null; const C=QC||await qtcLoad(DCFG.sym,1), H=C&&wsCut(C.chunks);
@@ -1191,7 +1191,7 @@ function aggPrint(t,px,sz,sd){
 // print record for event bars and second bars: every print (or one-second aggregate in history) of the last 3 sessions and today
 const TR={n:0,cap:1<<18,t:new Float64Array(1<<18),px:new Int32Array(1<<18),bv:new Int32Array(1<<18),av:new Int32Array(1<<18),k:new Uint16Array(1<<18),
   push(t,px,bv,av,k){if(this.n===this.cap)this.grow(); const i=this.n++; this.t[i]=t; this.px[i]=px; this.bv[i]=bv; this.av[i]=av; this.k[i]=Math.min(65535,k)},
-  grow(){const c=this.cap*2; for(const [k,T] of [['t',Float64Array],['px',Int32Array],['bv',Int32Array],['av',Int32Array],['k',Uint16Array]]){const a=new T(c); a.set(this[k]); this[k]=a} this.cap=c},
+  grow(c=this.cap*2){for(const [k,T] of [['t',Float64Array],['px',Int32Array],['bv',Int32Array],['av',Int32Array],['k',Uint16Array]]){const a=new T(c); a.set(this[k]); this[k]=a} this.cap=c},
   lower(t){let a=0,b=this.n; while(a<b){const m=(a+b)>>1; if(this.t[m]<t)a=m+1; else b=m} return a}};
 const NMIN=(CLOSE-OPEN)/60, MNONE=2147483647, VOLM=1;   // 390 session minutes
 function startDay(i){
@@ -1249,6 +1249,65 @@ function addTrade(t,side,size,px){
   if(size>=BIG_MIN) BIG.push(t,px,size,side);
   if(BIGAGG.agg) aggPrint(t,px,size,side);
   if(RP.on&&RP.big&&size>=RP.big&&!RP.seeking&&!RP.hit) RP.hit={t,px,size,side};   // replay: pause on a big print
+}
+
+/* 20.12: one whole session of the Quantower history at once (prints a…b-1 of H = wsCut): exactly what addTrade leaves behind for the same
+   prints — bars with their ladders, profile, print record, tape, big and combined prints, @Bid / @Ask — but the running sums stay in local
+   numbers and flat arrays (index = price - lowest price) instead of going through every store for each print. Only for a session that has just
+   been opened and while nothing looks at single prints (book, broker, alerts, replay). → false: nothing was changed, play the prints one by one. */
+function histBulk(H,a,b){
+  const day=D.day, n=b-a, {T,P,Z,S}=H; if(n<=0||BK.tch||BK.on||BRK.on||RP.on||ATR!==Infinity||day.v||day.prof.size) return false;
+  let lo=P[a], hi=lo, sum=0; for(let k=a;k<b;k++){const p=P[k], z=Z[k]; if(p<lo)lo=p; else if(p>hi)hi=p; if(!(z>0)) return false; sum+=z}
+  const N=hi-lo+1; if(N>2e5||sum>2e9) return false;   // a broken price or size in the data
+  const was={m1:D.m1.length,tk:D.tk.length,big:BIG.n,bag:BAG.n,tr:TR.n,tp:TP.n,at:[...AT],lt:LT,last:D.last,side:D.lastSide,ag:AG.slice()};
+  try{
+    const tkOn=D.tkOn, agg=BIGAGG.agg, gms=BIGAGG.ms/1000, gtk=BIGAGG.ticks, gop=BIGAGG.opp, rs=DOMCFG.resetSec, d0=day.i*DAY, tp0=TP.n;
+    const A=new Int32Array(N*3), B=new Int32Array(tkOn?N*3:0);           // ladders of the open 1-minute and 250-print bar: bid, ask, trades
+    const PR=new Int32Array(N*2), seen=new Uint8Array(N), ord=[];      // session profile; prices in the order they first traded (the Maps keep that order)
+    const az=new Float64Array(N*2), al=new Float64Array(N*2).fill(-1e9), ai=new Float64Array(N*2).fill(-1);   // @Bid / @Ask: size, last time, last print no.
+    for(const [p,x] of was.at) if(p>=lo&&p<=hi) for(let j=0,q=(p-lo)*2;j<2;j++){az[q+j]=x[j]; al[q+j]=x[2+j]; ai[q+j]=x[4+j]}
+    if(tkOn){const e=H.dayA; let big=0; for(let i=1;i<e.length;i++) big=Math.max(big,e[i]-e[i-1]); const need=TR.n+e[e.length-1]-a; if(need>TR.cap) TR.grow(need+big+(1<<18))}   // room for all that follows and a live day, in one go
+    let pv=0,pv2=0,v=0,cvd=0,last=0;                                     // session sums
+    let c=null,c0=0,c1=-1,ci=0,ch=0,cl=0,cv=0,cd=0,cm=0,cx=0;            // open 1-minute bar: from, to, first print, high, low, volume, delta, its min and max
+    let g=null,gi=0,gh=0,gl=0,gv=0,gd=0,gm=0,gx=0, a0=AG[0]&&{...AG[0]},a1=AG[1]&&{...AG[1]};
+    const put=(x,k,L,l,h,i,vol,dl,dn,dx)=>{   // close bar x before print k; the very last one keeps its Map, live prints go on in it
+      x.h=h; x.l=l; x.c=last; x.vol=vol; x.delta=dl; x.dmin=dn; x.dmax=dx; x.n=k-i;
+      const m=pv/v; x.vwap=BASEP+m; x.sd=Math.sqrt(Math.max(0,pv2/v-m*m)); x.cvd=cvd;
+      const e0=(l-lo)*3, e1=(h-lo+1)*3;
+      if(k===b) for(let j=i;j<b;j++){let y=x.lv.get(P[j]); if(!y) x.lv.set(P[j],y=[0,0,0]); y[S[j]>0?1:0]+=Z[j]; y[2]++}
+      else{const y=new Lv(x.lv), d=L.slice(e0,e1); let s=0; for(let j=2;j<d.length;j+=3) if(d[j]) s++; y.lo=l; y.size=s; y.d=d; x.lv=y}
+      return [e0,e1]};
+    const endC=k=>{const [e0,e1]=put(c,k,A,cl,ch,ci,cv,cd,cm,cx); for(let j=e0,q=(cl-lo)*2;j<e1;j+=3,q+=2){PR[q]+=A[j]; PR[q+1]+=A[j+1]} A.fill(0,e0,e1);
+      const mi=clamp(Math.floor((c0-day.t0)/60),0,NMIN-1); if(cl<day.mlo[mi]) day.mlo[mi]=cl; if(ch>day.mhi[mi]) day.mhi[mi]=ch};
+    const endG=k=>{const [e0,e1]=put(g,k,B,gl,gh,gi,gv,gd,gm,gx); B.fill(0,e0,e1)};
+    pack(D.m1[D.m1.length-1]); if(tkOn) pack(D.tk[D.tk.length-1]);
+    for(let k=a;k<b;k++){
+      const t=T[k], px=P[k], z=Z[k], up=S[k]>0, w=up?1:0, dz=up?z:-z, i=px-lo, j=i*3+w, q=i*2+w;
+      if(t>=c1||t<c0){if(c) endC(k); c0=Math.floor(t/60)*60; c1=c0+60; D.m1.push(c=newBar(c0,px,null,day)); ci=k; ch=cl=px; cv=cd=cm=cx=0}
+      if(tkOn&&(!g||k-gi>=250)){if(g) endG(k); D.tk.push(g=newBar(t,px,null,day)); gi=k; gh=gl=px; gv=gd=gm=gx=0}
+      const rp=px*TICK-BASEP; pv+=rp*z; pv2+=rp*rp*z; v+=z; cvd+=dz; last=px;
+      if(px>ch)ch=px; else if(px<cl)cl=px; cv+=z; cd+=dz; if(cd<cm)cm=cd; else if(cd>cx)cx=cd; A[j]+=z; A[j+2-w]++;
+      if(tkOn){if(px>gh)gh=px; else if(px<gl)gl=px; gv+=z; gd+=dz; if(gd<gm)gm=gd; else if(gd>gx)gx=gd; B[j]+=z; B[j+2-w]++}
+      if(!seen[i]){seen[i]=1; ord.push(px)}
+      const l=al[q]; if((rs>0&&t-l>rs)||l<d0) az[q]=0; az[q]+=z; al[q]=t; ai[q]=tp0+k-a;   // atAdd
+      if(z>=BIG_MIN) BIG.push(t,px,z,S[k]);
+      if(agg){   // aggPrint
+        const o=up?a0:a1; if(o&&(gop||t-o.t1>gms)){if(o.sz>=BIG_MIN) BAG.push(o); if(up)a0=null; else a1=null}
+        let m=up?a1:a0; if(m&&(t-m.t1>gms||Math.abs(px-m.p0)>gtk)){if(m.sz>=BIG_MIN) BAG.push(m); m=null}
+        if(m){m.t1=t; m.sz+=z; m.pv+=px*z; m.k++; if(px<m.lo)m.lo=px; if(px>m.hi)m.hi=px}
+        else{m={t0:t,t1:t,p0:px,lo:px,hi:px,sz:z,pv:px*z,sd:S[k],k:1}; if(up)a1=m; else a0=m}}
+    }
+    endC(b); if(g) endG(b);
+    if(tkOn){const q=TR.n, bv=TR.bv, av=TR.av; TR.t.set(T.subarray(a,b),q); TR.px.set(P.subarray(a,b),q); TR.k.fill(1,q,q+n);
+      for(let k=0;k<n;k++){const z=Z[a+k]; if(S[a+k]>0){av[q+k]=z; bv[q+k]=0} else{bv[q+k]=z; av[q+k]=0}} TR.n+=n}
+    for(let k=Math.max(a,b-TP.cap);k<b;k++){TP.n=tp0+k-a; TP.push(T[k],P[k],Z[k],S[k])}
+    day.pv=pv; day.pv2=pv2; day.v=v; day.cvd=cvd; day.open=P[a]; day.hi=hi; day.lo=lo; for(const p of ord){const q=(p-lo)*2; day.prof.set(p,[PR[q],PR[q+1]])}
+    AG[0]=a0; AG[1]=a1; D.last=last; D.lastSide=S[b-1]>0?1:-1; LT={t:T[b-1],px:last,size:Z[b-1],side:S[b-1]};
+    for(const p of ord){const q=(p-lo)*2; AT.set(p,[az[q],az[q+1],al[q],al[q+1],ai[q],ai[q+1]])}
+    return true;
+  }catch(e){   // everything back as it was (the stores only grow at their end), so no print is counted twice
+    console.warn('histBulk',e); D.m1.length=was.m1; D.tk.length=was.tk; BIG.n=was.big; BAG.n=was.bag; TR.n=was.tr; TP.n=was.tp; LT=was.lt; D.last=was.last; D.lastSide=was.side; AG[0]=was.ag[0]; AG[1]=was.ag[1];
+    AT.clear(); for(const [p,x] of was.at) AT.set(p,x); Object.assign(day,{open:null,hi:-Infinity,lo:Infinity,pv:0,pv2:0,v:0,cvd:0}); day.prof.clear(); day.mlo.fill(MNONE); day.mhi.fill(-MNONE); return false}
 }
 
 /* ---------- simulated NQ market ----------
@@ -1798,14 +1857,33 @@ function setupsEng(){
   if(!window.__SUPE){const c=setupsCfg(); window.__SUPE=makeSetupEngine({from:setupsMin(c.from)??870,to:setupsMin(c.to)??1140});
     setInterval(()=>{try{const E=window.__SUPE; if(E&&E.ready) for(const ev of E.clock(Date.now())) setupsFire(ev)}catch(e){console.warn('setups',e)}},5000)}
   return window.__SUPE}
-// the Quantower tick history (chunks of ms / ticks / size / side), once, before live trades
+/* the Quantower tick history (chunks of ms / ticks / size / side), once, before live trades. 20.12: it only waits here at first (E.wait) and
+   is read after the charts are on the screen (setupsRun), a few ms at a time; live trades that come before it is read wait in E.wait.q
+   and then go the usual way, in the order they came. The list of chunks is our own copy: the cache save uses the other one. */
 function setupsLoad(chunks){
   if(!INSTR[DCFG.sym]||INSTR[DCFG.sym].crypto) return;
-  const E=setupsEng(); let n=0;
-  for(const c of chunks) for(let k=0;k<c.t.length;k++){E.addTrade(c.t[k],c.p[k],c.s[k],c.d[k],true); n++}
-  E.prime(); E.ready=true; E.loaded=n;
+  setupsEng().wait={ch:chunks.slice(),c:0,k:0,n:0,q:[],on:false};
 }
-function setupsTrade(ms,px,size,sd){const E=window.__SUPE; if(!E||!E.ready||!setupsCfg().on) return; for(const ev of E.addTrade(ms,px,size,sd||0)) setupsFire(ev)}
+function setupsRun(){
+  const E=window.__SUPE, W=E&&E.wait; if(!W||W.on) return; W.on=true;
+  const step=()=>{
+    try{
+      const t1=performance.now()+8;
+      while(W.c<W.ch.length){const c=W.ch[W.c], m=c.t.length, e=Math.min(m,W.k+2000); for(let k=W.k;k<e;k++) E.addTrade(c.t[k],c.p[k],c.s[k],c.d[k],true);
+        W.n+=e-W.k; W.k=e; if(e===m){W.ch[W.c++]=null; W.k=0}
+        if(!document.hidden&&performance.now()>t1){setTimeout(step,0); return}}   // a hidden tab has nothing to freeze, and its timers are slow
+      E.prime(); E.ready=true; E.loaded=W.n;
+    }catch(e){console.warn('setups',e)}
+    E.wait=null; if(E.ready) for(const a of W.q) try{setupsTrade(...a)}catch(e){console.warn('setups',e)}
+    if(E.ready) bootMark('setups'); bootLog();
+  };
+  step();
+}
+function setupsTrade(ms,px,size,sd){const E=window.__SUPE; if(!E||!setupsCfg().on) return; if(!E.ready){if(E.wait) E.wait.q.push([ms,px,size,sd]); return} for(const ev of E.addTrade(ms,px,size,sd||0)) setupsFire(ev)}
+// 20.12: how long the start took, ms since the page was opened (in memory only; shown in the Data dialog)
+function bootMark(k){const b=window.__BOOT||(window.__BOOT={}); if(b[k]==null) b[k]=performance.now()}
+function bootTxt(){const b=window.__BOOT||{}; return [['cache',L2t('saved history read','кеш прочитано')],['hello',L2t('bridge answered','міст відповів')],['hist',L2t('history received','історія прийшла')],['cut',L2t('cut into sessions','нарізка')],['build',L2t('built','побудова')],['frame',L2t('first picture','перший кадр')],['setups',L2t('setup alerts ready','сетапи готові')]].filter(([k])=>b[k]!=null).map(([k,l])=>`${l} ${(b[k]/1000).toFixed(1)}`).join(' · ')+L2t(' s',' с')}
+function bootLog(){if(window.__BOOT&&window.__BOOT.hist) console.info('Potik start: '+bootTxt())}
 function setupsPx(t){return fP?fP(t):(t*INSTR[DCFG.sym].tick).toFixed(2)}
 function setupsTime(ms){try{return new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ms))}catch(e){return ''}}
 function setupsText(ev){
@@ -2490,7 +2568,7 @@ if(FEED.kind==='sim'){
   buildDays(0,CAL.length-1); D.tkOn=true; FEED.open(CAL.length-1); FEED.drain();
 }else if(FEED.H){
   // Quantower: real tick history (every print with its side), the last session up to now, then live
-  buildDays(0,CAL.length-1); D.tkOn=true; FEED.open(CAL.length-1); FEED.drain();
+  buildDays(0,CAL.length-1); D.tkOn=true; FEED.open(CAL.length-1); FEED.drain(); bootMark('build');
 }else{
   D.tkOn=true; FEED.open(0); FEED.drain();
 }
@@ -7038,10 +7116,12 @@ function wsNorm(x){
 function wsCut(chunks){
   let n=0; for(const c of chunks) n+=c.t.length;
   const T=new Float64Array(n), P=new Int32Array(n), Z=new Int32Array(n), S=new Int8Array(n), dnum=[], dayA=[]; let m=0, cur=null, lp=0, ls=1, lastMs=0;
+  // 20.12: the zone offset, the session date and the weekend change only on a whole hour, so they are worked out once per hour, not per print
+  let h0=0, h1=-1, off=0, dn=0, skip=false;
   for(const c of chunks) for(let k=0;k<c.t.length;k++){
     const ms=c.t[k], px=c.p[k]; let sd=c.d[k]; if(!sd) sd=px>lp?1:px<lp?-1:ls; lp=px; ls=sd; if(ms>lastMs) lastMs=ms;
-    const sh=exSec(ms)+TOFF, dn=Math.floor(sh/DAY), s=sh-dn*DAY; if(s<OPEN||s>=CLOSE) continue;
-    const wd=new Date(dn*864e5).getUTCDay(); if(!CRYPTO&&(wd===0||wd===6)) continue;
+    if(!(ms>=h0&&ms<h1)){h0=Math.floor(ms/36e5)*36e5; h1=h0+36e5; off=CRYPTO?0:tzOff(ms,'America/New_York'); dn=Math.floor((h0/1000+off+TOFF)/DAY); const wd=new Date(dn*864e5).getUTCDay(); skip=!CRYPTO&&(wd===0||wd===6)}
+    const s=ms/1000+off+TOFF-dn*DAY; if(skip||s<OPEN||s>=CLOSE) continue;
     if(dn!==cur){cur=dn; dnum.push(dn); dayA.push(m)}
     T[m]=(dnum.length-1)*DAY+s; P[m]=px; Z[m]=c.s[k]; S[m]=sd; m++;
   }
@@ -7054,14 +7134,14 @@ function makeWsFeed(url,sub,opt){
     H:null,hello:null,chunks:[],histN:0,qc:opt.qc||null,LB:{T:[],P:[],Z:[],S:[]},off:0,offs:[],offNew:false,lt:0,bm:new Map(),am:new Map(),
     close(){try{this.ws&&this.ws.close()}catch(e){}},
     // a past session from the tick history (sessions without history stay empty)
-    history(i){const H=this.H; openSession(i); if(H&&i<H.dnum.length){const a=H.dayA[i], b=H.dayA[i+1]; for(let k=a;k<b;k++) addTrade(H.T[k],H.S[k],H.Z[k],H.P[k])} sim.t=i*DAY+CLOSE},
+    history(i){const H=this.H; openSession(i); if(H&&i<H.dnum.length){const a=H.dayA[i], b=H.dayA[i+1]; if(!histBulk(H,a,b)) for(let k=a;k<b;k++) addTrade(H.T[k],H.S[k],H.Z[k],H.P[k])} sim.t=i*DAY+CLOSE},
     step(){return true},
     open(i){
       const H=this.H; BK.real=this.qt; BK.tch=this.qt&&!!opt.offline; BK.rec=false;   // Quantower: nothing made up before the first quote / book
       if(H&&i<H.dnum.length){
         const a=H.dayA[i], b=H.dayA[i+1];
         sim.p=(a<b?H.P[a]:Math.round(this.first.price/TICK))+.5; BK.on=true; openSession(i); BK.on=false;
-        for(let k=a;k<b;k++) addTrade(H.T[k],H.S[k],H.Z[k],H.P[k]);
+        if(!histBulk(H,a,b)) for(let k=a;k<b;k++) addTrade(H.T[k],H.S[k],H.Z[k],H.P[k]);
         if(b>a){sim.t=H.T[b-1]; sim.p=H.P[b-1]+.5}
         BK.on=true; bkInit(sim.p); BK.lastSnap=-1e9; brSync();
         this.lastPx=H.lastPx; this.lastSd=H.lastSd;
@@ -7136,7 +7216,7 @@ function makeWsFeed(url,sub,opt){
     for(const x of Array.isArray(m)?m:[m]){
       if(F.qt&&!settled&&x&&typeof x==='object'){
         const ty=x.type;
-        if(ty==='hello'){F.hello=x;
+        if(ty==='hello'){F.hello=x; bootMark('hello');
           // the saved history is of another contract (roll-over): forget it and load everything again
           if(F.qc&&x.symbol&&F.qc.sym!==x.symbol){settled=true; try{F.ws.close()}catch(e){} qtcClear(DCFG.sym).finally(()=>location.reload()); return}
           // the bridge streams another instrument: switch Potik to it rather than show its prices under the wrong name
@@ -7151,15 +7231,16 @@ function makeWsFeed(url,sub,opt){
           say(`Quantower · ${F.hello&&F.hello.symbol||DCFG.sym} · ${fK_(F.histN)} prints received${x.day?' · '+x.day:''}`); continue;
         }
         if(ty==='hist_end'){
-          let ch=F.chunks; F.chunks=[];
+          bootMark('hist'); let ch=F.chunks; F.chunks=[];
           const newN=ch.reduce((a,c)=>a+c.t.length,0);
           if(F.qc){const L=F.qc.lastMs; ch=ch.map(c=>{let k=0; while(k<c.t.length&&c.t[k]<=L) k++; return k?{t:c.t.subarray(k),p:c.p.subarray(k),s:c.s.subarray(k),d:c.d.subarray(k)}:c}).filter(c=>c.t.length); ch=F.qc.chunks.concat(ch)}
-          const H=wsCut(ch);
+          const H=wsCut(ch); bootMark('cut');
           try{setupsLoad(ch)}catch(e){console.warn('setups',e)}   // 08.12: setup alerts read the same history
           if(F.hello&&F.hello.symbol&&ch.length){const sym=F.hello.symbol, root=DCFG.sym, last=Math.max(H.lastMs, +x.to>0?+x.to-1:0), from=F.qc?F.qc.fromMs:qtWinStart(clamp_(+DCFG.qtDays||5,1,30)), fd=F.qc?Math.floor(F.qc.lastMs/864e5):-1e9;
             F.cacheInfo={cached:F.qc?F.qc.n:0,fresh:newN};
             setTimeout(()=>{qtcSave(root,sym,from,last,ch,fd).catch(e=>console.warn('Quantower cache save',e))},3000)}
-          if(H.n){F.H=H; F.first={price:H.P[0]*INSTR[DCFG.sym].tick}; F.dnum=H.dnum[0]; F.status='connected'; done(true)} else waitFirst();
+          if(H.n){if(F.qc) F.qc.chunks=null;   // read by now: the save and the setups hold what they still need
+            F.H=H; F.first={price:H.P[0]*INSTR[DCFG.sym].tick}; F.dnum=H.dnum[0]; F.status='connected'; done(true)} else waitFirst();
           continue;
         }
       }
@@ -7871,6 +7952,7 @@ function openDataDialog(){
       // History in this browser: the numbers of the running feed, then the actions
       if(stats.length){const g=el_('div','ddst'); for(const [v,l,c] of stats){const d=el_('div'); d.append(el_('b',c||null,v),el_('span',null,l)); g.appendChild(d)} hist.appendChild(g)}
       if(detail&&!/^(connected|connecting|reconnecting|closed)$/.test(detail)) hist.appendChild(el_('p','ddnote',detail));
+      if(draft.src==='qt'&&FEED.qt&&window.__BOOT&&window.__BOOT.hist) hist.appendChild(el_('p','ddnote',L2t('Start: ','Старт: ')+bootTxt()));
       const act=(icon,label,meta,cls,fn)=>{const b=el_('button','ddact'+(cls?' '+cls:'')); b.type='button'; b.innerHTML=icon; b.appendChild(el_('span',null,label)); if(meta) b.appendChild(el_('em',null,meta)); b.addEventListener('click',fn); hist.appendChild(b)};
       act(DD_UP,'Import ticks','CSV · JSON','',()=>fin.click());
       if(draft.src==='qt') act(DD_BIN,'Forget the saved history',FEED.qt&&FEED.cacheInfo?fK_(FEED.cacheInfo.cached):'','danger',async()=>{await qtcClear(draft.sym); toast(`Saved ${draft.sym} history removed · the next load takes it from Quantower again`,'info')});
@@ -9580,6 +9662,7 @@ if(LV.mode==='qt') setTimeout(lvConnect,300);   // 08.12: the terminal trades th
    try{if(FEED.live&&FEED.drain()) dataDirty=true; alertTick()}catch(e){}};
  try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'],{type:'text/javascript'}))); w.onmessage=bg; w.onerror=()=>setInterval(bg,1000)}catch(e){setInterval(bg,1000)}}
 requestAnimationFrame(frame);
+requestAnimationFrame(()=>{bootMark('frame'); setTimeout(setupsRun,0)}); setTimeout(setupsRun,document.hidden?0:3000);   // 20.12: the setup alerts read the history once the charts are drawn (a hidden tab draws nothing)
 // 25.11: the user kept seeing an old copy from the browser cache (GitHub Pages lets it live ~10 min) and thought nothing changed.
 // 4 s after opening and then every 3 min the page asks the site for index.html; if its code differs, a bar offers «Reload».
 // cache:'reload' also refreshes the browser cache, so the reload really gets the new version.
