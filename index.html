@@ -225,7 +225,7 @@ button{background:none;border:0;cursor:pointer}
 .term .tmstat:empty{display:none}
 .term .tmstat.good{color:#4cc38a}.term .tmstat.bad{color:#f07174}.term .tmstat.wait{color:#979ca5}
 .term .tmcfm{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid #222428;font-size:12px;color:#979ca5;cursor:pointer}
-.term .tmcfm[hidden]{display:none}.term .tmcfm input{accent-color:#b3b7bf;margin:0;width:14px;height:14px}
+.term .tmcfm[hidden]{display:none}.term .tmapt+.tmcfm{margin-top:0;border-top:0;padding-top:0}.term .tmcfm input{accent-color:#b3b7bf;margin:0;width:14px;height:14px}
 .lvcf{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(2px);font-family:var(--f-ui,Inter,system-ui,sans-serif);font-variant-numeric:tabular-nums}
 .lvcard{width:min(380px,calc(100vw - 32px));background:#131417;border:1px solid #2b2e33;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.6);color:#d8dbe0;font-size:13px;overflow:hidden;animation:lvin .14s ease-out}
 @keyframes lvin{from{transform:translateY(6px) scale(.98);opacity:0}to{transform:none;opacity:1}}
@@ -1557,7 +1557,7 @@ const BRK={on:false,q:0,avg:0,orders:[],hist:[],fills:[],brk:[],nid:1,round:null
 const usdTick=()=>INS.usd;   // $ per tick of the instrument
 const bestBid=()=>{brSync(); return BK.bid}, bestAsk=()=>{if(LV.mode!=='qt'&&BK.real){brSync(); return BK.ask} return LV.mode==='qt'&&FEED.qt&&FEED.ask>BK.bid&&FEED.ask-BK.bid<50?FEED.ask:BK.bid+1};   // live: the real ask from the Quantower feed when it has one
 const sideTxt=s=>s>0?'Buy':'Sell';
-function brkChanged(){BRK.ver++; allDirty()}
+function brkChanged(){BRK.ver++; try{autoPos()}catch(e){} allDirty()}   // autoPos: the Long / Short drawing of a position that just opened (see there)
 function retire(o){const i=BRK.orders.indexOf(o); if(i>=0) BRK.orders.splice(i,1); BRK.hist.push(o); if(BRK.hist.length>300) BRK.hist.shift()}
 // o: {side, type 'MKT'|'LMT'|'STP', px (ticks), qty, role 'entry'|'exit'|'tp'|'sl', atm (index), brk (bracket id), custom {stop,target}}
 function placeOrder(spec){
@@ -3232,6 +3232,8 @@ function drawChartOverlay(P,ctx,w,h){
       ctx.fillStyle='rgba(20,15,26,.95)'; ctx.strokeStyle=buy?Q.buy:Q.sell; ctx.lineWidth=1; ctx.beginPath(); ctx.roundRect(bx+.5,by+.5,w,h,6); ctx.fill(); ctx.stroke();
       ctx.textAlign='left'; ctx.textBaseline='top'; lines.forEach((t,i)=>{ctx.fillStyle=i?C.text:'#fff'; ctx.fillText(t,bx+8,by+5+i*15)});
       ctx.beginPath(); ctx.arc(hit[0],hit[1],hit[2]+(v.r?-.5:1.5),0,6.2832); ctx.stroke(); ctx.restore()}}
+  // fill arrow under the mouse: its side, contracts, price and P&L (20.12)
+  if(inPlot&&hv.y<pH&&!P.drag) drawFillTag(ctx,g,hv);
 }
 // 16.12: choosing the replay bar, like TradingView: a line through the bar under the mouse, its time on the axis, the bars after it dimmed
 function drawPickLine(ctx,g,hv){
@@ -4778,7 +4780,7 @@ const DSTY={
   fibext:{color:'#7ee0d4',levels:'0,0.618,1,1.272,1.618,2,2.618',width:1,labels:true,extend:false,lock:false},
   measure:{up:'#7ee0d4',dn:'#ff8a9a',op:14,lock:false},
   long:{look:'clean',tgt:'#4a74f5',stp:'#7d8494',op:80,behind:true,qty:1,risk:0,ppt:PPT,labels:true,prices:true,progress:true,mae:true,lock:false},
-  short:{look:'clean',tgt:'#dc4684',stp:'#7d8494',op:80,behind:true,qty:1,risk:0,ppt:PPT,labels:true,prices:true,progress:true,mae:true,lock:false},
+  short:{look:'clean',tgt:'#ec407a',stp:'#7d8494',op:80,behind:true,qty:1,risk:0,ppt:PPT,labels:true,prices:true,progress:true,mae:true,lock:false},
   vprof:{mode:'fixed',vmode:'volume',vaPct:70,own:false,color:CLR.prof||'#8a8a8a',vaOp:90,outOp:45,widthPct:70,lock:true},   // 19.12: looks like the daily profile, no lines or labels
   avwap:{color:'#ffd166',width:1,dash:'solid',band:false,mult:1,label:true,lock:false},
   elliott:{color:'#8fd3ff',wave:'impulse',degree:'minor',width:1,lock:false},
@@ -4838,6 +4840,17 @@ try{const k=LS+'.pos3'; if(!localStorage.getItem(k)){localStorage.setItem(k,'1')
 try{const k=LS+'.pos4'; if(!localStorage.getItem(k)){localStorage.setItem(k,'1'); let ch=0, dd=0;
   const OLD={long:{tgt:'#5670a8',stp:'#3c3a40'},short:{tgt:'#9a4462',stp:'#3c3a40'}};
   const was=(t,f,st)=>String(st[f]).toLowerCase()===OLD[t][f];
+  const fix=d=>{let n=0; if(d&&d.st&&(d.type==='long'||d.type==='short')) for(const f of ['tgt','stp']) if(was(d.type,f,d.st)){d.st[f]=DSTY[d.type][f]; n=1} return n};
+  for(const d of DR) if(fix(d)) ch=1;
+  if(ch) localStorage.setItem(LS,JSON.stringify(DR,(k,v)=>k[0]==='_'?undefined:v));
+  try{const tk='potik.trash'+PKEY, bin=JSON.parse(localStorage.getItem(tk)||'[]'); let n=0; for(const x of bin) if(x&&fix(x.d)) n=1; if(n) localStorage.setItem(tk,JSON.stringify(bin))}catch(e){}
+  for(const t of ['long','short']) if(DDEF[t]) for(const f of ['tgt','stp']) if(was(t,f,DDEF[t])){delete DDEF[t][f]; dd=1}
+  if(dd) localStorage.setItem('potik.drawdefaults',JSON.stringify(DDEF))}}catch(e){}
+// 20.12 (user: «такий самий вигляд, як на трейдинг вю … чітко, світло»): the Short target takes TradingView's pink; same repaint as pos4,
+// only the fields that still hold the previous standard colour (also in the bin and the saved defaults), the user's own colours stay
+try{const k=LS+'.pos5'; if(!localStorage.getItem(k)){localStorage.setItem(k,'1'); let ch=0, dd=0;
+  const OLD={long:{},short:{tgt:'#dc4684'}};
+  const was=(t,f,st)=>OLD[t][f]!=null&&String(st[f]).toLowerCase()===OLD[t][f];
   const fix=d=>{let n=0; if(d&&d.st&&(d.type==='long'||d.type==='short')) for(const f of ['tgt','stp']) if(was(d.type,f,d.st)){d.st[f]=DSTY[d.type][f]; n=1} return n};
   for(const d of DR) if(fix(d)) ch=1;
   if(ch) localStorage.setItem(LS,JSON.stringify(DR,(k,v)=>k[0]==='_'?undefined:v));
@@ -5072,9 +5085,12 @@ function drawDrawings0(ctx,g,P,ph){
         // 15.12 (user: «наклав угоду, а вона і далі тягнеться за ціною — вимкни»): no dashed line following the price any more;
         // only a finished trade (target / stop hit) gets its line from the fill to the exit
         if(xIn!=null&&ps.tOut!=null&&(ps.s==='target'||ps.s==='stop')){const pxE=ps.s==='target'?d.target:d.stop, xE=clamp(g.xAt(ps.tOut),L0,R0);
-          const yE=g.yOf(pxE); ctx.strokeStyle='rgba(223,227,236,.6)'; ctx.lineWidth=1; ctx.setLineDash([3,4]); ctx.beginPath(); ctx.moveTo(xIn,ye); ctx.lineTo(xE,yE); ctx.stroke(); ctx.setLineDash([]);
-          // 16.12: a small dot where it was filled and where it ended
-          for(const [x,y,c] of [[xIn,ye,'#dfe3ec'],[xE,yE,ps.s==='target'?st.tgt:st.stp]]){ctx.beginPath(); ctx.arc(x,y+.5,3.5,0,6.2832); ctx.fillStyle=c; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#0e0f11'; ctx.stroke()}}
+          // 20.12 (TradingView look): a light 1 px dashed line between the two dots, ending at their rims, on whole pixels
+          const yE=g.yOf(pxE), ax=Math.round(xIn)+.5, ay=Math.round(ye)+.5, bx=Math.round(xE)+.5, by=Math.round(yE)+.5, dl=Math.hypot(bx-ax,by-ay);
+          if(dl>9){const ux=(bx-ax)/dl, uy=(by-ay)/dl; ctx.strokeStyle='rgba(223,227,236,.72)'; ctx.lineWidth=1; ctx.setLineDash([4,3]);
+            ctx.beginPath(); ctx.moveTo(ax+ux*4.5,ay+uy*4.5); ctx.lineTo(bx-ux*4.5,by-uy*4.5); ctx.stroke(); ctx.setLineDash([])}
+          // 16.12: a small dot where it was filled and where it ended (20.12: crisp, a solid colour in a thin dark ring)
+          for(const [x,y,c] of [[ax,ay,'#e6e9f0'],[bx,by,ps.s==='target'?st.tgt:st.stp]]){ctx.beginPath(); ctx.arc(x,y,3,0,6.2832); ctx.fillStyle=c; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#0e0f11'; ctx.stroke()}}
         if(sel&&st.labels!==false){
           const qty=posQty(d), usd=st.ppt*qty, money=v=>(v<0?'−':'')+fK(Math.round(Math.abs(v)*100)/100), cx=L0+W/2, up=yt<ye;
           const pnlT=ps.s==='target'?tpT:ps.s==='stop'?-slT:ps.s==='open'?(D.last-d.entry)*(L_?1:-1):0;
@@ -5185,14 +5201,17 @@ function posZones(ctx,g,d,st){
   const ye=g.yOf(d.entry), yt=g.yOf(d.target), ys=g.yOf(d.stop);
   // 16.12 (user: «дуже мутно виглядають», «зроби трішки яскравішою», «прибери ще границі»): a light clear tint, no border lines at all
   const box=(ya,yb,col,a)=>{const top=Math.round(Math.min(ya,yb)), h=Math.round(Math.abs(yb-ya)); if(h<1) return; ctx.fillStyle=hexA(col,a); ctx.fillRect(L0,top,W,h)};
-  box(ye,yt,st.tgt,op*.48); box(ye,ys,st.stp,op*.36);
+  // 20.12 (user: «як на трейдинг вю … чітко, світло»): the target a step clearer, the stop stays a quiet grey
+  box(ye,yt,st.tgt,op*.52); box(ye,ys,st.stp,op*.36);
   if(st.look==='full') return;
   // 15.12 (user: «наклав угоду, а вона і далі тягнеться за ціною — вимкни»): no band following the live price; only a finished trade
   // (target or stop hit) shows its run, from the entry to the exit, and it never changes after that
   const ps=posStatus(d); if(ps.tIn==null||ps.tOut==null||(ps.s!=='target'&&ps.s!=='stop')) return;
   const xIn=clamp(g.xAt(ps.tIn),L0,L0+W), xE=clamp(g.xAt(ps.tOut),L0,L0+W);
   const pxNow=ps.s==='target'?d.target:d.stop, yN=g.yOf(pxNow), good=(pxNow-d.entry)*(L_?1:-1)>=0;
-  if(xE>xIn){ctx.fillStyle=hexA(good?st.tgt:st.stp,op*.2); ctx.fillRect(Math.round(xIn),Math.round(Math.min(ye,yN)),Math.round(xE-xIn),Math.round(Math.abs(yN-ye)))}
+  // 20.12: the run (entry → exit) clearly stronger than the rest of the zone, as in TradingView; same rows as the zone, so the edges meet exactly
+  const a=Math.round(xIn), b=Math.round(xE), top=Math.round(Math.min(ye,yN)), h=Math.round(Math.abs(yN-ye));
+  if(b>a&&h>=1){ctx.fillStyle=hexA(good?st.tgt:st.stp,op*.32); ctx.fillRect(a,top,b-a,h)}
 }
 /* the rows of the daily profile (29.10) and, from 19.12 (user: «точно такий як денний, тільки щоб натягувався»), of the range profile too:
    rows fade from the start toward their tips, a hairline gap between rows and rounded tips; the value area brighter, outside it quieter,
@@ -5294,6 +5313,59 @@ function create(P,p,t){
   }
   const d=type==='brush'?{id,type,pts:[pt],st}:['channel','fibext','elliott'].includes(type)?{id,type,pts:[pt,{...pt}],st}:{id,type,a:pt,b:{...pt},st};
   DR.push(d); selId=id; SEL.clear(); return d;
+}
+/* 20.12 (user: «коли відкриваю лонг/шорт, щоб шаблон з угодою сам накладався на графік — не заблокований, звичайний»; stop / target «як мої SL/TP ордери»):
+   a position that opens from flat, or reverses, gets a Long / Short drawing at its average fill, the same as one drawn by hand (marked d.auto=1).
+   Stop / target = the position's working SL / TP orders (the nearest stop, the farthest target). Quantower often sends the brackets a second or two
+   after the position, so for the first 15 s the drawing follows them, the average fill and the size — until the user moves, resizes or deletes it;
+   after that it is an ordinary drawing. No SL / TP: the size of a hand-drawn one (risk from the chart height, target 2R).
+   Adding to a position draws nothing. The last known side is kept per mode / account, so a reload with the position still open does not draw it
+   again; in Quantower mode only a fresh snapshot of the chosen account counts (a dropped bridge zeroes BRK.q, that is not «flat»).
+   Only a drawing: nothing goes to PotikBridge. Simulator and replay too (their fills also end in brkChanged). Off: the terminal's «Auto position template». */
+const APT_FOLLOW=15000, APT_LS='potik.autopos'+PKEY;
+let APT={}; try{APT=JSON.parse(localStorage.getItem(APT_LS)||'{}')||{}}catch(e){APT={}}
+let APTW={k:null,id:null,ms:0,fit:'',risk:0};   // the auto drawing still being fitted to the brackets
+const aptSave=()=>{try{localStorage.setItem(APT_LS,JSON.stringify(APT))}catch(e){}};
+const aptEvent=(s0,s)=>s===s0?'same':s===0?'flat':s0===0?'open':'rev';   // side before → now (−1 / 0 / 1): what happened to the position
+const aptFit=d=>[d.entry,d.stop,d.target,d.t0,d.t1,d.st&&d.st.qty].join('|');
+function aptExits(s,e){
+  let stop=null, target=null;
+  for(const o of BRK.orders){if((o.status&&o.status!=='working')||o.side!==-s||o.px==null) continue;
+    if(o.role==='sl'&&(o.px-e)*s<0&&(stop==null||Math.abs(o.px-e)<Math.abs(stop-e))) stop=o.px;
+    else if(o.role==='tp'&&(o.px-e)*s>0&&(target==null||Math.abs(o.px-e)>Math.abs(target-e))) target=o.px}
+  return {stop,target};
+}
+function aptApply(d,s,risk){
+  const e=Math.round(BRK.avg), x=aptExits(s,e); d.entry=e;
+  d.stop=x.stop!=null?x.stop:e-s*risk; d.target=x.target!=null?x.target:e+s*2*risk; d.st.qty=Math.max(1,Math.abs(Math.round(BRK.q)));
+}
+function aptCreate(k,q){
+  const s=Math.sign(q), type=s>0?'long':'short'; if(!(BRK.avg>0)) return;
+  // the trade was placed from a Long / Short drawing (placeFromDrawing), so it is on the chart already: no second one on top
+  if(DR.some(x=>x.type===type&&Math.abs(x.entry-BRK.avg)<=2&&x.t0<=sim.t&&x.t1>=sim.t)) return;
+  let f=null; for(let i=BRK.fills.length-1;i>=0;i--) if(BRK.fills[i].side===s){f=BRK.fills[i]; break}
+  const t0=f&&f.t<=sim.t&&sim.t-f.t<60?f.t:sim.t;   // the time of the fill that opened it, else now
+  const P=tradePane(), g=P&&P.V&&P.V.g; let t1=NaN, risk=NaN;
+  if(g&&g.plotW){t1=g.tAt(g.xAt(t0)+Math.min(220,g.plotW*.25)); risk=Math.max(8,Math.round(g.pH/g.tp*.06))}   // as create(): the same width and height
+  if(!(t1>t0)) t1=t0+1800; if(!(risk>0)) risk=20;
+  snapshot(); const d={id:nextId++,type,t0,t1,entry:0,stop:0,target:0,st:{...styleFor(type),risk:0,lock:false},auto:1};
+  aptApply(d,s,risk); DR.push(d); save();
+  APTW={k,id:d.id,ms:Date.now(),fit:aptFit(d),risk};
+}
+function aptFollow(k,q){
+  const w=APTW; if(w.id==null||w.k!==k) return;
+  if(Date.now()-w.ms>APT_FOLLOW){w.id=null; return}
+  const d=DR.find(x=>x.id===w.id); if(!d||aptFit(d)!==w.fit){w.id=null; return}   // deleted, undone or changed by hand: it is the user's now
+  aptApply(d,Math.sign(q),w.risk); const f=aptFit(d); if(f!==w.fit){w.fit=f; save()}
+}
+function autoPos(){
+  if(liveMode()&&(LV.st!=='up'||!LV.snap||!LV.acc)) return;
+  const k=liveMode()?'qt|'+LV.acc:'sim', q=Math.round(BRK.q)||0, s=Math.sign(q), was=APT[k];
+  if(!was){APT[k]={s}; aptSave(); return}   // the first look at this account: what is open now was not opened now
+  const ev=aptEvent(was.s,s);
+  if(ev==='same'){if(s) aptFollow(k,q); return}
+  APT[k]={s}; aptSave(); APTW.id=null;
+  if((ev==='open'||ev==='rev')&&TERM.autoPos!==false) aptCreate(k,q);
 }
 // the next click of a multi-point drawing: fix the current point, start the next one, or finish
 function advancePending(P,p){
@@ -5530,7 +5602,7 @@ const DPAL=['#ffffff','#d1d4dc','#b2b5be','#9598a1','#787b86','#5d606b','#434651
   '#fccbcd','#ffe0b2','#fff9c4','#c8e6c9','#ace5dc','#b2ebf2','#bbd9fb','#d1c4e9','#e1bee7','#f8bbd0',
   '#f7525f','#ffa726','#ffee58','#66bb6a','#22ab94','#26c6da','#5b9cf6','#7e57c2','#ab47bc','#ec407a',
   '#b22833','#e65100','#f57f17','#1b5e20','#056656','#006064','#0c3299','#311b92','#4a148c','#880e4f',
-  '#c4b2ee','#d9c8ff','#e23cf0','#f7dcf3','#566fb8','#9a434b','#4a74f5','#dc4684','#7d8494','#8fd3ff'];
+  '#c4b2ee','#d9c8ff','#e23cf0','#f7dcf3','#566fb8','#9a434b','#4a74f5','#ec407a','#7d8494','#8fd3ff'];
 const DSBI={
   pen:'<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="M14 7l3 3"/>',
   fill:'<path d="M6 11l6-6 7 7-6 6z"/><path d="M3 21h0"/><path d="M19 15s2 2.4 2 3.5a2 2 0 0 1-4 0c0-1.1 2-3.5 2-3.5z" fill="currentColor"/>',
@@ -6197,9 +6269,7 @@ function drawTrading(ctx,g,R,P){
   drawFills(ctx,g,R);
   ctx.restore();
 }
-// 14.12 (user: «ця маленька штучка червона / синя якась не гарна — деталізуй її»): a fill on the chart, TV style —
-// a tick on the exact price across the bar, an arrow with a dark outline pointing at it (buy from below, sell from above)
-// and a small tag «Buy 1 @ 26 620.75» (P&L on a closing fill) when there is room; fills in one bar on one side share one tag
+// fills on the chart: see drawFills() (20.12: TradingView's execution arrows only, no tags)
 // epoch ms → chart time (day index in CAL × DAY + seconds of the session day); null when that day is not loaded
 function msToT(ms){
   const sh=exSec(ms)+TOFF, dn=Math.floor(sh/DAY), s=sh-dn*DAY;
@@ -6240,46 +6310,85 @@ function roundTrips(fills){
 // комісія закритої угоди з roundTrips() (або з jrnManual()): $ / контракт / сторона × усі проторговані контракти (вхід + вихід)
 function tripComm(r){return jrnComm()*((r.inQ||0)+(r.outQ||0))}
 function drawFills(ctx,g,R){
-  // 14.12 (user: «щоб була 1 штука»): fills of one side in one bar (an 8-lot comes as 8 one-lot fills) → one arrow at the average price
-  const {yOf,pH}=g, U=LANG==='uk', bw=g.bw||6, G=new Map(), FL=chartFills();
-  // closed trades stay on the chart: a dashed line from the entry to the exit, green for a profit, red for a loss (like MT5)
-  ctx.save(); ctx.setLineDash([4,3]); ctx.lineWidth=1.2;
-  for(const r of roundTrips(FL.filter(f=>f.t<=sim.t)).trips){
-    const x0=g.xAt(r.t0), x1=g.xAt(r.t1); if(Math.max(x0,x1)<0||Math.min(x0,x1)>R) continue;
-    ctx.strokeStyle=hexA(r.pnl>=0?TVC.tp:TVC.sell,.85); ctx.beginPath(); ctx.moveTo(x0,yOf(r.entry)); ctx.lineTo(x1,yOf(r.exit)); ctx.stroke();
+  // 20.12 (user: «як на трейдинг вю … усе прибери, залиш тільки ті штуки»): only TradingView's execution arrows — a sell above the bar
+  // pointing down, a buy below it pointing up, at the bar's centre. The fill that opens or adds to a position gets TV's triple chevron,
+  // the one that reduces or closes it a plain arrow. No tags, no price ticks.
+  // 14.12 (user: «щоб була 1 штука»): fills of one side in one bar (an 8-lot comes as 8 one-lot fills) → one arrow
+  // 20.12 (user: «віддаляю графік — знаки такі ж великі; трішки менші, як на TV»): the arrows scale with the bar width.
+  // h = half the chevron width = 0.42 × bw, snapped to ½ px, 3.5…6 px (7…12 px wide, was a fixed 14); u = h / 7 scales everything else
+  const {yOf,pH}=g, B=g.B, G=new Map(), FL=chartFills().filter(f=>f.t<=sim.t);
+  const h=clamp(Math.round((g.bw||6)*.84)/2,3.5,6), u=h/7, pad=Math.round(Math.max(3,5*u))+Math.min((g.tp||0)/2,10);
+  const bar=t=>{if(!B||!B.length||t<B[0].t0) return -1; let a=0,b=B.length-1; while(a<b){const m=(a+b+1)>>1; if(B[m].t0<=t)a=m; else b=m-1} return a};
+  const xAt=(t,i)=>Math.round(i>=0?g.xOf(i):g.xAt(t));
+  // closed trades: a light dashed line from the entry to the exit, as on the Long / Short drawing
+  ctx.save(); ctx.setLineDash([4,3]); ctx.lineWidth=1; ctx.strokeStyle='rgba(223,227,236,.55)';
+  for(const r of roundTrips(FL).trips){
+    const x0=xAt(r.t0,bar(r.t0))+.5, x1=xAt(r.t1,bar(r.t1))+.5; if(Math.max(x0,x1)<0||Math.min(x0,x1)>R) continue;
+    ctx.beginPath(); ctx.moveTo(x0,yOf(r.entry)); ctx.lineTo(x1,yOf(r.exit)); ctx.stroke();
   }
   ctx.restore();
+  let q=0;
   for(const f of FL){
-    if(f.t>sim.t) continue;
-    const x=Math.round(g.xAt(f.t))+.5; if(x<-10||x>R+10) continue;
-    const k=x+'|'+f.side, a=G.get(k); if(a){a.qty+=f.qty; a.cost+=f.px*f.qty; a.pnl+=f.pnl||0; a.lo=Math.min(a.lo,f.px); a.hi=Math.max(a.hi,f.px)}
-    else G.set(k,{x,up:f.side>0,qty:f.qty,cost:f.px*f.qty,pnl:f.pnl||0,lo:f.px,hi:f.px});
+    const opens=!q||Math.sign(q)===f.side||f.qty>Math.abs(q); q+=f.side*f.qty;   // the position only tells which arrow to draw
+    const i=bar(f.t), x=xAt(f.t,i); if(x<-12||x>R+12) continue;
+    const k=(i>=0?i:'x'+x)+'|'+f.side, a=G.get(k);
+    if(a){a.open=a.open||opens; a.qty+=f.qty; a.cost+=f.px*f.qty; a.pnl+=f.pnl||0; a.lo=Math.min(a.lo,f.px); a.hi=Math.max(a.hi,f.px)}
+    else G.set(k,{x,i,up:f.side>0,open:opens,qty:f.qty,cost:f.px*f.qty,pnl:f.pnl||0,lo:f.px,hi:f.px});
   }
-  const tags=[];
+  // 20.12 (user: «коли наводжусь на знак — ціну та контракти, в міру»): each arrow's box (+3 px) and its tag text go in g.fillHits;
+  // drawChartOverlay() shows the tag of the one under the mouse, so hovering never repaints the chart itself
+  const hits=g.fillHits=[];
+  ctx.save(); ctx.setLineDash([]); ctx.lineJoin='round'; ctx.lineCap='round';
+  const ink='rgba(8,9,12,.92)';
   for(const a of G.values()){
-    const avg=a.cost/a.qty, y=Math.round(yOf(avg))+.5; if(y<-20||y>pH+20) continue;
-    const x=a.x, c=a.up?TVC.buy:TVC.sell, hw=Math.max(4,Math.min(bw/2+2,9));
-    // the price (or the range of prices when the fills differ): a short bar across the candle
-    const y1=Math.round(yOf(a.hi)), y2=Math.round(yOf(a.lo));
-    ctx.fillStyle='rgba(8,9,12,.7)'; ctx.fillRect(x-hw-1,Math.min(y1,y2)-1.5,hw*2+2,Math.abs(y2-y1)+3); ctx.fillStyle=c; ctx.fillRect(x-hw,y1-.5,hw*2,1); if(y2!==y1) ctx.fillRect(x-hw,y2-.5,hw*2,1);
-    const d=a.up?1:-1, base=a.up?Math.max(y1,y2)+.5:Math.min(y1,y2)+.5, tip=base+d*3, head=tip+d*8, end=tip+d*15;
-    ctx.beginPath(); ctx.moveTo(x,tip); ctx.lineTo(x-6.5,head); ctx.lineTo(x-2.5,head); ctx.lineTo(x-2.5,end); ctx.lineTo(x+2.5,end); ctx.lineTo(x+2.5,head); ctx.lineTo(x+6.5,head); ctx.closePath();
-    ctx.lineJoin='round'; ctx.lineWidth=2.5; ctx.strokeStyle='rgba(8,9,12,.85)'; ctx.stroke(); ctx.fillStyle=c; ctx.fill(); ctx.lineWidth=1; ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.stroke();
-    tags.push({x,end,up:a.up,c,qty:a.qty,avg,pnl:a.pnl});
+    const hi=a.i>=0?Math.max(B[a.i].h,a.hi):a.hi, lo=a.i>=0?Math.min(B[a.i].l,a.lo):a.lo, s=a.up?-1:1, x=a.x, c=a.up?TVC.buy:TVC.sell;
+    const tip=Math.round(a.up?yOf(lo)+pad:yOf(hi)-pad); if(tip<-40||tip>pH+40) continue;
+    const Y=o=>tip-s*o;   // o = px back from the tip, toward the tail
+    let hw0, len0;         // half width and length of the arrow, for its hover box
+    if(a.open){
+      // chevrons on a stem, 2h wide: 3 of them from h 4.5 (bw ≈ 11), 2 when the chart is zoomed out so they don't run together.
+      // 45° arms, th thick, a gap between them; the stem starts under the last chevron and sticks out `tail` behind it.
+      // The dark ring keeps the chevrons apart and off the candles. At h 7 this is the old 14 × 26 px shape.
+      const n=h>=4.5?3:2, th=Math.max(2,3*u), step=th+Math.max(1.5,2*u), oL=(n-1)*step, len=oL+h+th+Math.max(3,6*u);
+      const sh=[[[x-1,Y(oL)],[x+1,Y(oL)],[x+1,Y(len)],[x-1,Y(len)]]];
+      for(let j=0;j<n;j++){const o=j*step; sh.push([[x-h,Y(o+h)],[x,Y(o)],[x+h,Y(o+h)],[x+h,Y(o+h+th)],[x,Y(o+th)],[x-h,Y(o+h+th)]])}
+      ctx.beginPath(); for(const p of sh){ctx.moveTo(...p[0]); for(let j=1;j<p.length;j++) ctx.lineTo(...p[j]); ctx.closePath()}
+      ctx.lineWidth=Math.max(1.5,2*u); ctx.strokeStyle=ink; ctx.stroke();
+      ctx.fillStyle=c; for(const p of sh){ctx.beginPath(); ctx.moveTo(...p[0]); for(let j=1;j<p.length;j++) ctx.lineTo(...p[j]); ctx.closePath(); ctx.fill()}
+      hw0=h; len0=len;
+    } else {
+      // plain arrow: a stem and an open head; at h 7 the old 12 px wide, 17 px long one. Zoomed far out the line drops to 1.5 px
+      const hw=Math.max(3,6*u), L=Math.max(9,17*u), lw=u>=.6?2:1.5;
+      const path=()=>{ctx.beginPath(); ctx.moveTo(x-hw,Y(hw)); ctx.lineTo(x,Y(0)); ctx.lineTo(x+hw,Y(hw)); ctx.moveTo(x,Y(.5)); ctx.lineTo(x,Y(L))};
+      path(); ctx.lineWidth=lw+Math.max(1.5,2.5*u); ctx.strokeStyle=ink; ctx.lineCap='round'; ctx.stroke();
+      path(); ctx.lineWidth=lw; ctx.strokeStyle=c; ctx.lineCap='butt'; ctx.lineJoin='miter'; ctx.stroke(); ctx.lineJoin='round';
+      hw0=hw; len0=L;
+    }
+    const tail=Y(len0);
+    hits.push({x,tip,tail,up:a.up,c,x0:x-hw0-3,x1:x+hw0+3,y0:Math.min(tip,tail)-3,y1:Math.max(tip,tail)+3,qty:a.qty,avg:a.cost/a.qty,pnl:a.pnl});
   }
-  // tags: only when they fit and do not cover each other
-  ctx.font=`500 10.5px ${UI}`; ctx.textBaseline='middle'; const used=[];
-  for(const t of tags.reverse()){
-    const pr=Math.abs(t.avg-Math.round(t.avg))<1e-6?fP(t.avg):(t.avg*TICK).toFixed(DEC+2);
-    const txt=`${t.up?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')} ${t.qty} @ ${pr}`, pn=t.pnl?` ${t.pnl>0?'+':'−'}$${Math.abs(t.pnl).toFixed(0)}`:'';
-    const w1=ctx.measureText(txt).width, w2=pn?ctx.measureText(pn).width:0, W=Math.ceil(w1+w2)+12, H=16;
-    const x0=Math.round(t.x-W/2)+.5, y0=Math.round(t.up?t.end+3:t.end-3-H)+.5;
-    if(x0<2||x0+W>R||y0<1||y0+H>pH-1) continue;
-    if(used.some(u=>x0<u[2]+3&&x0+W>u[0]-3&&y0<u[3]+2&&y0+H>u[1]-2)) continue; used.push([x0,y0,x0+W,y0+H]);
-    tvRect(ctx,x0,y0,W,H,3); ctx.fillStyle='rgba(12,13,16,.92)'; ctx.fill(); ctx.strokeStyle=hexA(t.c,.85); ctx.lineWidth=1; ctx.stroke();
-    ctx.textAlign='left'; ctx.fillStyle='#e8eaf0'; ctx.fillText(txt,x0+6,y0+H/2+.5);
-    if(pn){ctx.fillStyle=t.pnl>0?TVC.tp:TVC.sell; ctx.fillText(pn,x0+6+w1,y0+H/2+.5)}
+  ctx.restore();
+}
+// the tag of the fill arrow under the mouse (see drawFills): «Buy 2 @ 27681.00 −$199», 10 px, a thin ring of the arrow's colour.
+// It sits past the arrow's tail (away from the candle); when that side has no room, beside the arrow; always inside the plot.
+function drawFillTag(ctx,g,hv){
+  const H=g.fillHits; if(!H||!H.length) return;
+  let t=null; for(let k=H.length-1;k>=0;k--){const b=H[k]; if(hv.x>=b.x0&&hv.x<=b.x1&&hv.y>=b.y0&&hv.y<=b.y1){t=b; break}}
+  if(!t) return;
+  const U=LANG==='uk', pr=Math.abs(t.avg-Math.round(t.avg))<1e-6?fP(t.avg):(t.avg*TICK).toFixed(DEC+2);
+  const txt=`${t.up?(U?'Купівля':'Buy'):(U?'Продаж':'Sell')} ${t.qty} @ ${pr}`, pn=t.pnl?` ${t.pnl>0?'+':'−'}$${Math.abs(t.pnl).toFixed(0)}`:'';
+  ctx.save(); ctx.font=`500 10px ${UI}`; ctx.textBaseline='middle'; ctx.textAlign='left';
+  const w1=ctx.measureText(txt).width, w2=pn?ctx.measureText(pn).width:0, W=Math.ceil(w1+w2)+10, Ht=15, gap=4, PW=g.plotW, PH=g.pH;
+  let x0=clamp(Math.round(t.x-W/2),2,PW-W-2), y0=t.up?t.tail+gap:t.tail-gap-Ht;   // past the tail: under a buy, over a sell
+  if(y0<2||y0+Ht>PH-2){                                                          // no room there: beside the arrow
+    y0=clamp(Math.round((t.tip+t.tail)/2-Ht/2),2,PH-Ht-2);
+    x0=t.x1+gap+W<=PW-2?t.x1+gap:Math.max(2,t.x0-gap-W);
   }
+  x0=Math.round(x0)+.5; y0=Math.round(y0)+.5;
+  tvRect(ctx,x0,y0,W,Ht,3); ctx.fillStyle='rgba(12,13,16,.94)'; ctx.fill(); ctx.strokeStyle=hexA(t.c,.85); ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle='#e8eaf0'; ctx.fillText(txt,x0+5,y0+Ht/2+.5);
+  if(pn){ctx.fillStyle=t.pnl>0?TVC.tp:TVC.sell; ctx.fillText(pn,x0+5+w1,y0+Ht/2+.5)}
+  ctx.restore();
 }
 function orderHit(P,p){
   const g=P.V.g; if(!g||!g.ord) return null;
@@ -6447,6 +6556,7 @@ function buildTerm(P){
 <label>${U?'Час виходу':'Exit time'}<input data-j="tm1" type="time" step="1"></label>
 <label class="tmjd">${U?'Дата':'Date'}<input data-j="day" type="date"></label></div>
 <button type="button" data-a="jadd" class="tmjadd">${U?'Додати в журнал':'Add to the journal'}</button></div></div></div>
+<label class="tmcfm tmapt"><input type="checkbox" class="tmaptc"><span>${U?'Авто-шаблон угоди на графіку':'Auto position template on the chart'}</span></label>
 <label class="tmcfm"><input type="checkbox" class="tmcfmc"><span>${U?'Підтверджувати кожен справжній ордер':'Confirm every real order'}</span></label>`;
   const q=s=>T.querySelector(s), num=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isFinite(n)?n:null};
   T.addEventListener('click',e=>{
@@ -6475,6 +6585,7 @@ function buildTerm(P){
     if(t.classList.contains('tmch')){const P2=panes.find(x=>String(x.S.uid)===t.value); if(P2) setTradePane(P2); return}
     if(t.classList.contains('tmaccsel')){LV.acc=t.value||null; saveLive(); LV.objs.clear(); lvSync(); termDirty(); return}
     if(t.classList.contains('tmcfmc')){LV.confirm=t.checked; saveLive(); return}
+    if(t.classList.contains('tmaptc')){TERM.autoPos=t.checked; saveTerm(); return}   // 20.12: the Long / Short drawing of a new position (autoPos)
     if(t.classList.contains('tmjci')){const v=parseFloat(String(t.value).replace(',','.')); if(isFinite(v)&&v>=0){JRN.comm[DCFG.sym]=v; jrnSave()} termDirty(); return}
     if(t.classList.contains('tmjon')){JRN.on=t.checked; if(JRN.on) JRN.since=Date.now(); jrnSave(); termDirty(); return}
     if(t.dataset.k){TERM[t.dataset.k]=t.checked; termSet({}); return}
@@ -6503,7 +6614,8 @@ function renderTerm(P){
    q('.tmaccr').hidden=!LQ||!accs.length;
    if(sel._k!==key&&foc!==sel){sel._k=key; sel.innerHTML=(accs.length>1&&!LV.acc?`<option value="">${U?'Обери рахунок…':'Pick the account…'}</option>`:'')+accs.map(a=>`<option value="${esc(a.id)}">${esc(a.name||a.id)}</option>`).join(''); sel.value=LV.acc||''}}
   {const w=q('.tmwarn'); w.hidden=!why; if(why) set('.tmwt',why); q('.tmwarn [data-a="retry"]').hidden=!(LV.st==='down'||LV.st==='off'||LV.st==='connecting')}
-  {const c=q('.tmcfm'); c.hidden=!LQ; const cb=q('.tmcfmc'); if(cb.checked!==LV.confirm) cb.checked=LV.confirm}
+  {const cb=q('.tmaptc'), on=TERM.autoPos!==false; if(cb.checked!==on) cb.checked=on}
+  {const c=q('.tmcfm:not(.tmapt)'); c.hidden=!LQ; const cb=q('.tmcfmc'); if(cb.checked!==LV.confirm) cb.checked=LV.confirm}
   set('.tmsy',TAB_SYM||SYM); set('.tmlast',fP(D.last));
   {const sel=q('.tmch'), TP=tradePane(), ch=panes.filter(isChartP), key=ch.map(x=>x.S.uid+winLabel(x)).join('|')+(TP?TP.S.uid:'');
    if(sel._k!==key&&foc!==sel){sel._k=key; sel.innerHTML=ch.map(x=>`<option value="${x.S.uid}">${esc((U?'Графік ':'Chart ')+winLabel(x))}</option>`).join(''); if(TP) sel.value=TP.S.uid}}
