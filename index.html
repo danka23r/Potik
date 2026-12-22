@@ -2801,7 +2801,7 @@ const IND=[
     ['Filters',[['minTrade','Only prints ≥ size (0 = all; works from 10)','num',0,1000,1]]],
     ['Templates',fpTemplates]]},
   {id:'big',name:'Big Trades',group:'Order Flow',desc:'Bubbles for large trades, with a separate minimum for buys and sells. A big order usually fills as many small prints in a row, so with “Combine consecutive prints” on, prints on one side that follow each other quickly are added up into one trade (5 prints of 10 = one bubble of 50).',
-   def:{on:true,minBuy:30,minSell:30,max:0,scale:60,opacity:55,buy:'#f7dcf3',sell:'#e23cf0',glow:false,labels:true,count:false,sweep:false,v2:true,agg:true,aggMs:300,aggTicks:4,aggOpp:true},
+   def:{on:true,minBuy:90,minSell:90,max:0,scale:60,opacity:55,buy:'#f7dcf3',sell:'#e23cf0',glow:false,labels:true,count:false,sweep:false,v2:true,agg:true,aggMs:300,aggTicks:4,aggOpp:true},
    tabs:[
     ['Filter',[['minBuy','Buys: show from size (contracts)','num',1,100000,1],['minSell','Sells: show from size (contracts)','num',1,100000,1],['max','Up to size (0 = no limit)','num',0,100000,1]]],
     ['Combine prints',[['agg','Combine consecutive prints on one side into one trade','bool'],['aggMs','… while the next print comes within ms','num',10,5000,10],['aggTicks','… and stays within N ticks of the first price','num',0,100,1],['aggOpp','An opposite print ends the trade','bool'],
@@ -3546,11 +3546,12 @@ function drawChart(P,ctx,w,h){
   drawPriceStudies(P,ctx,B,i0,i1,last,xOf,yOf,bw,plotW,pH,tp,segs);
 
   // big trades: single prints (BIG) or consecutive prints combined (BAG + the runs still open). One column at the bar centre
-  // (beside the Deepchart delta column where it is drawn).
-  if(I.big.on&&bw>=2){
-    const Q=I.big, op=Q.opacity/100, sc=Q.scale/60, cmb=Q.agg&&BIGAGG.agg, S_=cmb?BAG:BIG, ev=V.g.ev;
-    // without the footprint column trades a little outside the frame count too: the choice below must not change when the chart is moved
-    const mB=fpEdge?0:Math.ceil(160/bw), j0=Math.max(0,i0-mB), j1=Math.min(last,i1+mB);
+  // (beside the Deepchart delta column where it is drawn). 22.12 (user: «хочу бачити всі контракти від 90»): every trade that passes the
+  // threshold is drawn at any zoom, in its own bar and at its own price; nothing is left out for lack of room.
+  if(I.big.on){
+    const Q=I.big, op=Q.opacity/100, sc=Q.scale/60, cmb=Q.agg&&BIGAGG.agg, S_=cmb?BAG:BIG, ev=V.g.ev, rM=30*Math.max(1,sc);   // rM: no bubble is wider than this
+    // bars a little outside the frame count too: their bubbles can reach into it, and on event bars barFor can move a trade into it
+    const mB=Math.ceil(rM/bw)+(ev?60:0), j0=Math.max(0,i0-mB), j1=Math.min(last,i1+mB);
     const tS=B[j0].t0, tE=j1<last?B[j1+1].t0:Infinity, mn=sd=>sd>0?+Q.minBuy||1:+Q.minSell||1, ok=(z,sd)=>z>=mn(sd)&&!(Q.max>0&&z>Q.max);
     // event bars (ticks, volume): in Binance history the bars inside a minute come from the candle, not from real trades, so a
     // trade goes to the bar of its minute that traded its price (the bar of its time when that one does)
@@ -3558,13 +3559,16 @@ function drawChart(P,ctx,w,h){
       for(let j=b0;j>=j0&&j>=b0-60;j--){const x=B[j]; if(x.t0<m0-1&&j<b0) break; if(px>=x.l&&px<=x.h){const d=b0-j; if(d<bd){bd=d; best=j} break}}
       for(let j=b0+1;j<=j1&&j<=b0+60;j++){const x=B[j]; if(x.t0>=m1) break; if(px>=x.l&&px<=x.h){if(j-b0<bd) best=j; break}}
       return best};
-    let bi=j0; const raw=[];
+    let bi=j0; const raw=[], at=tt=>{while(bi<last&&B[bi+1].t0<=tt) bi++; while(bi>j0&&B[bi].t0>tt) bi--; return bi};
+    const add=(t,px,sz,sd,k,lo,hi)=>{const b=barFor(at(t),t,px);
+      if(fpEdge){if(b<i0||b>i1) return}
+      else{const x=xOf(b), y=yOf(px); if(x<-rM||x>plotW+rM||y<-rM||y>pH+rM) return}
+      raw.push({t,px,sz,sd,k,lo,hi,bi:b})};
     for(let j=S_.lower(tS);j<S_.n;j++){
       const tt=S_.t[j]; if(tt>=tE) break; if(!ok(S_.sz[j],S_.sd[j])) continue;
-      while(bi<last&&B[bi+1].t0<=tt) bi++;
-      raw.push({t:tt,px:S_.px[j],sz:S_.sz[j],sd:S_.sd[j],k:cmb?S_.k[j]:1,lo:cmb?S_.lo[j]:S_.px[j],hi:cmb?S_.hi[j]:S_.px[j],bi:barFor(bi,tt,S_.px[j])});
+      const px=S_.px[j]; if(cmb) add(tt,px,S_.sz[j],S_.sd[j],S_.k[j],S_.lo[j],S_.hi[j]); else add(tt,px,S_.sz[j],S_.sd[j],1,px,px);
     }
-    if(cmb) for(const a of AG) if(a&&ok(a.sz,a.sd)&&a.t0>=tS&&a.t0<tE){let b=bi; while(b<last&&B[b+1].t0<=a.t0) b++; const px=Math.round(a.pv/a.sz); raw.push({t:a.t0,px,sz:a.sz,sd:a.sd,k:a.k,lo:a.lo,hi:a.hi,bi:barFor(b,a.t0,px)})}
+    if(cmb) for(const a of AG) if(a&&ok(a.sz,a.sd)&&a.t0>=tS&&a.t0<tE) add(a.t0,Math.round(a.pv/a.sz),a.sz,a.sd,a.k,a.lo,a.hi);
     // bars with the Deepchart delta column: one-row bubbles beside it (their own sizes and merging)
     if(fpEdge){
       // merge: same bar, same side, closer than ~1.4 bubble radii on screen
@@ -3573,8 +3577,7 @@ function drawChart(P,ctx,w,h){
       for(const v of raw){const key=v.bi*4+(v.sd>0?1:0)+Math.floor(v.px/gap)*1e7*4; const g=grp.get(key);
         if(g){g.pv+=v.px*v.sz; g.sz+=v.sz; g.k+=v.k; g.n++; if(v.lo<g.lo)g.lo=v.lo; if(v.hi>g.hi)g.hi=v.hi}
         else grp.set(key,{pv:v.px*v.sz,sz:v.sz,sd:v.sd,k:v.k,n:1,lo:v.lo,hi:v.hi,bi:v.bi})}
-      let vis=[...grp.values()]; for(const g of vis) g.px=g.pv/g.sz;
-      if(vis.length>300){vis.sort((p,q)=>q.sz-p.sz); vis.length=300}
+      const vis=[...grp.values()]; for(const g of vis) g.px=g.pv/g.sz;
       vis.sort((p,q)=>p.sz-q.sz);
       const mx=vis.length?vis[vis.length-1].sz:1, fancy=vis.length<=150, labs=[];
       // 18.12 bars drawn as the narrow Deepchart delta column: the trades sit in the bar's footprint rows, off the column's right edge
@@ -3603,40 +3606,30 @@ function drawChart(P,ctx,w,h){
         if(Q.count&&v.k>1&&r>=11&&bw>=60){ctx.font=`500 9px ${MONO}`; ctx.fillStyle=v.sd>0?Q.buy:Q.sell; ctx.textBaseline='top'; ctx.fillText(v.k+' prints',x,y+r+2); ctx.textBaseline='middle'}}
     }
     // 20.12 (user: «як на DeepCharts», the candles stay visible): everywhere else one small flat bubble = one trade with its size inside.
-    // The biggest trades come first; a trade without clear room to every bigger bubble gets none, and the smaller the trade the more
-    // room it needs. Sizes follow the threshold, not the biggest trade in view, so moving the chart or a new tick does not change
-    // the choice; zooming in makes room for more.
-    const BIG_REST=false, BIG_GAP=[6,34];   // BIG_REST true: the trades left without a bubble are faint dots. BIG_GAP: clear px at 60%, for 8x the threshold and for the threshold
-    const r0=7.25*sc, r1=9.75*sc, g0=BIG_GAP[0]*sc, g1=BIG_GAP[1]*sc, lab=Q.labels&&r0>=5.5, mnS=Math.max(1,Math.min(+Q.minBuy||1,+Q.minSell||1));
+    // Sizes follow the threshold, not the biggest trade in view, so moving the chart or a new tick does not change them.
+    // Where bubbles overlap the bigger one lies below and the smaller one on top. Only with thousands of trades in view (a low
+    // threshold on a zoomed-out chart) are they drawn plain, without outline and number; none is left out even then.
+    const free=fpEdge?raw.filter(v=>fpEdge[v.bi]==null):raw, plain=free.length>3000, glow=Q.glow&&bw>=4&&free.length<=150;
+    const r0=7.25*sc, r1=9.75*sc, lab=Q.labels&&r0>=5.5&&!plain, mnS=Math.max(1,Math.min(+Q.minBuy||1,+Q.minSell||1));
     ctx.font=`600 10px ${MONO}`; const cw=ctx.measureText('0').width/10;
-    // thousands of trades: first only the biggest one of every bar and 4 px of price (cells of the price, not of the screen)
-    const top=[], rest=[], cand=new Map(); let rM=r1;
-    for(const v of raw){if(fpEdge&&fpEdge[v.bi]!=null) continue; const key=v.bi*1e8+Math.floor(v.px*tp/(4*sc)), u=cand.get(key); if(!u||v.sz>u.sz) cand.set(key,v); if(BIG_REST&&u){const w=v.sz>u.sz?u:v; w.x=xOf(w.bi); w.y=yOf(w.px); rest.push(w)}}
-    const big=[...cand.values()];
-    for(const v of big){const k=clamp(Math.log2(v.sz/mnS)/3,0,1); v.r=r0+(r1-r0)*k; v.gap=g1+(g0-g1)*k; v.x=xOf(v.bi); v.y=yOf(v.px);
-      if(lab){v.fs=clamp((8+k)*sc,8,13); v.r=Math.max(v.r,fK(v.sz).length*cw*v.fs/2+2)} if(v.r>rM) rM=v.r}
-    big.sort((p,q)=>q.sz-p.sz||p.t-q.t||p.px-q.px);
-    // places: a grid of cells as wide as the longest distance, so only the neighbours are checked
-    const cell=2*rM+g1, grid=new Map();
-    for(const v of big){const cx=Math.floor(v.x/cell), cy=Math.floor(v.y/cell); let free=true;
-      for(let a=cx-1;a<=cx+1&&free;a++) for(let b=cy-1;b<=cy+1&&free;b++){const g=grid.get(a*1e5+b); if(g) for(const u of g) if(Math.hypot(u.x-v.x,u.y-v.y)<u.r+v.r+v.gap){free=false; break}}
-      if(!free){if(BIG_REST) rest.push(v); continue}
-      const key=cx*1e5+cy, g=grid.get(key); if(g) g.push(v); else grid.set(key,[v]); top.push(v)}
-    const a1=.45+.4*op, a2=.4+.5*op, lite=top.length>150;
-    const bst=c=>{const f=mixHex(pr.bg,c,a1); return {f:hexA(f,a2),e:hexA(c,Math.min(1,op+.3)),d:hexA(c,op*.6),t:lumHex(mixHex(pr.bg,f,a2))>.5?'#000000':'#ffffff',g:hexA(c,op*.7)}}, SB=bst(Q.buy), SS=bst(Q.sell);
-    // the hover looks from the end of V.g.bigs, so the dots go first
-    const put=(v,r,dot)=>{const {x,y}=v; if(y<-r||y>pH+r||x<-r||x>plotW+r) return; const s=v.sd>0?SB:SS;
-      if(Q.sweep&&!dot&&v.hi>v.lo){ctx.fillStyle=s.e; ctx.fillRect(Math.round(x)-.5,yOf(v.hi),1,Math.max(1,(v.hi-v.lo)*tp))}
-      if(Q.glow&&!dot&&!lite&&bw>=4){ctx.shadowColor=s.g; ctx.shadowBlur=r*.6}
-      ctx.fillStyle=dot?s.d:s.f; ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill(); ctx.shadowBlur=0;
-      if(!dot){ctx.strokeStyle=s.e; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(x,y,r-.5,0,6.2832); ctx.stroke()}
-      V.g.bigs.push([x,y,r,v]);
-      if(dot||!lab) return;
-      ctx.font=`600 ${v.fs}px ${MONO}`; ctx.fillStyle=s.t; ctx.fillText(fK(v.sz),x,y+.5);
+    const a1=.45+.4*op, a2=.4+.5*op;
+    const bst=c=>{const f=mixHex(pr.bg,c,a1); return {f:hexA(f,a2),e:hexA(c,Math.min(1,op+.3)),t:lumHex(mixHex(pr.bg,f,a2))>.5?'#000000':'#ffffff',g:hexA(c,op*.7)}}, SB=bst(Q.buy), SS=bst(Q.sell);
+    const put=v=>{const k=clamp(Math.log2(v.sz/mnS)/3,0,1), x=xOf(v.bi), y=yOf(v.px), s=v.sd>0?SB:SS; let r=r0+(r1-r0)*k, fs=0;
+      if(lab){fs=clamp((8+k)*sc,8,13); r=Math.max(r,fK(v.sz).length*cw*fs/2+2)}
+      if(y<-r||y>pH+r||x<-r||x>plotW+r) return; v.r=r;
+      if(Q.sweep&&!plain&&v.hi>v.lo){ctx.fillStyle=s.e; ctx.fillRect(Math.round(x)-.5,yOf(v.hi),1,Math.max(1,(v.hi-v.lo)*tp))}
+      if(glow){ctx.shadowColor=s.g; ctx.shadowBlur=r*.6}
+      ctx.fillStyle=s.f; ctx.beginPath(); ctx.arc(x,y,r,0,6.2832); ctx.fill(); if(glow) ctx.shadowBlur=0;
+      V.g.bigs.push([x,y,r,v]);   // the hover looks from the end, so it finds the bubble on top first
+      if(plain) return;
+      ctx.strokeStyle=s.e; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(x,y,r-.5,0,6.2832); ctx.stroke();
+      if(!lab) return;
+      ctx.font=`600 ${fs}px ${MONO}`; ctx.fillStyle=s.t; ctx.fillText(fK(v.sz),x,y+.5);
       if(Q.count&&v.k>1&&bw>=60){ctx.font=`500 9px ${MONO}`; ctx.fillStyle=v.sd>0?Q.buy:Q.sell; ctx.textBaseline='top'; ctx.fillText(v.k+' prints',x,y+r+2); ctx.textBaseline='middle'}};
     ctx.setLineDash([]); ctx.textAlign='center'; ctx.textBaseline='middle';
-    for(let j=rest.length-1;j>=0;j--) put(rest[j],1.5*sc,true);
-    for(let j=top.length-1;j>=0;j--) put(top[j],top[j].r,false);
+    // biggest first; the same size: in the order they traded (numbers -size · 1e8 + index sort much faster than the objects)
+    const ord=new Float64Array(free.length); for(let j=0;j<ord.length;j++) ord[j]=j-free[j].sz*1e8;
+    ord.sort(); for(const o of ord) put(free[o+Math.ceil(-o/1e8)*1e8]);
   }
 
 
@@ -5882,6 +5875,21 @@ function openSettings(P0,focus){
       EMBED.host=det;
       if(IND_BY[st.sel]) indPage(det,st.sel); else if(st.sel.startsWith('st:')) studyPage(det,st.sel); else addPage(det);
     }
+    // 22.12: the Big Trades sizes are typed as a draft (kept in st while this window is open); «Apply» or Enter sends them to every chart
+    function bigSizeFields(host,f,rows){
+      const own=rows.filter(r=>BIG_SIZE.includes(r[0])); if(!own.length) return;
+      const d=st.bigD||{...BIGSZ}, cells=[...f.children];
+      const apply=()=>{const v={};
+        for(const [,rs] of IND_BY.big.tabs) for(const [k,lab,,a,b] of rs) if(BIG_SIZE.includes(k)){const t=String(d[k]).trim(), n=Math.round(+t);
+          if(t===''||!(n>=a&&n<=b)){toast(`${trText(lab)}: ${L2t(`enter a number from ${a} to ${b}`,`введіть число від ${a} до ${b}`)}`,'alert'); return} v[k]=n}
+        st.bigD=null; bigApply(v); render()};
+      // the drawn fields write into the indicator at once: swap their inputs for ones that write into the draft
+      for(const r of own){const old=cells[rows.indexOf(r)].querySelector('input'), inp=old.cloneNode(); inp.value=d[r[0]]; old.replaceWith(inp);
+        inp.addEventListener('input',()=>{d[r[0]]=inp.value; st.bigD=d});
+        inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(); apply()}})}
+      const act=el_('div','dact'); host.appendChild(act); btn(act,'Apply',apply);
+      BIG_UI=()=>{if(f.isConnected&&!st.bigD) render()};   // new sizes came from another browser tab
+    }
     function indPage(host,id){
       const x=IND_BY[id], obj=P.S.ind[id], sp=indSplit(x);
       const h=el_('div','sxdh'); h.appendChild(el_('h4',null,x.name));
@@ -5896,7 +5904,7 @@ function openSettings(P0,focus){
       if(obj.on) lab('Visible',sw(!obj.hide,'Visible',()=>{obj.hide=!obj.hide; changed(); render()}));
       host.appendChild(ctl);
       const onCh=()=>{changed(); onIndChange(id,obj)};
-      const fl=rows=>{const f=el_('div','fields'); host.appendChild(f); buildFields(f,rows,obj,onCh); return f};
+      const fl=rows=>{const f=el_('div','fields'); host.appendChild(f); buildFields(f,rows,obj,onCh); if(id==='big') bigSizeFields(host,f,rows); return f};
       if(tab==='main') fl(sp.main);
       else if(tab==='col') fl(sp.col);
       else if(tab==='adv'){
@@ -5905,7 +5913,7 @@ function openSettings(P0,focus){
         for(const [g,rows] of groups){if(g&&groups.length>1) host.appendChild(el_('div','sxsec',g)); fl(rows)}
       }else{const f=el_('div','fields'); host.appendChild(f); sp.tpl(f,obj,note=>{changed(); render(); if(note){const m=pg.querySelector('.tplmsg'); if(m) m.textContent=note}})}
       const act=el_('div','dact'); host.appendChild(act);
-      btn(act,'Reset to defaults',()=>{const on=obj.on, hide=obj.hide; Object.assign(obj,themedDef(id),{on,hide}); changed(); if(id==='big') bigKeep([P]); render()});
+      btn(act,'Reset to defaults',()=>{const on=obj.on, hide=obj.hide; Object.assign(obj,themedDef(id),{on,hide}); changed(); if(id==='big'){st.bigD=null; bigKeep([P]); bigApply(IND_BY.big.def)} render()});
       btn(act,'Copy to all chart windows',()=>{for(const Q of panes) if(Q!==P&&Q.S.view==='chart'){Q.S.ind[id]=JSON.parse(JSON.stringify(obj)); Q.dirty=true} saveLayout(); if(id==='big') bigKeep(panes.filter(Q=>Q===P||Q.S.view==='chart')); toast(`${x.name} copied to every chart window`,'info')});
     }
     function studyPage(host,id){
@@ -6054,12 +6062,12 @@ const CT_BUILTIN={
 function chartTplOf(P,parts){const t={}; if(parts.bt) t.bt=P.S.bt; if(parts.ind){t.ind=JSON.parse(JSON.stringify(P.S.ind)); t.studies=JSON.parse(ser(P.S.studies||[])).map(x=>{delete x.uid; return x})} if(parts.props) t.props={...P.S.props}; return t}
 function applyChartTpl(P,t){
   if(t.ind) for(const k in P.S.ind) if(t.ind[k]) Object.assign(P.S.ind[k],IND_BY[k].def,t.ind[k]);
-  clrHeal(P.S);
+  bigSizes(P.S.ind.big); clrHeal(P.S);
   for(const k of IND_GONE) if(P.S.ind[k]) P.S.ind[k].on=false;
   if(t.studies) P.S.studies=t.studies.filter(x=>STUDY_BY[x.id]).map(x=>newStudy(x.id,{...x,uid:undefined}));
   if(t.props) Object.assign(P.S.props,t.props);
   P.stc=null; if(t.bt&&btSpec(t.bt)) setBt(P,t.bt); P.dirty=true; saveLayout();
-  if(t.ind&&t.ind.big) bigKeep([P],t.ind.big.minBuy!=null);   // a ready-made set has no sizes of its own: new windows keep the user's last ones
+  if(t.ind&&t.ind.big) bigKeep([P],t.ind.big.minBuy!=null);   // a ready-made set says nothing about Big Trades: new windows keep the user's last look
 }
 function openTemplates(P){
   openDialog('Chart templates',body=>{
@@ -8282,7 +8290,7 @@ function renderErr(P,msg){
   let b=P.el.querySelector('.rerr');
   if(!b){b=el_('div','rerr'); b.innerHTML='<span></span><button type="button" class="btn2 sm" data-a="reset">Reset this window</button><button type="button" class="btn2 sm" data-a="log">Details</button>'; P.el.querySelector('.body').appendChild(b);
     b.addEventListener('pointerdown',e=>e.stopPropagation());
-    b.addEventListener('click',e=>{const a=e.target.closest('[data-a]'); if(!a) return; if(a.dataset.a==='log') openDiagnostics(); else{P.S.ind=freshInd({}); P.S.studies=[]; P.stc=null; resetView(P); P.errN=0; P.errStop=false; P.dirty=true; saveLayout(); b.hidden=true}})}
+    b.addEventListener('click',e=>{const a=e.target.closest('[data-a]'); if(!a) return; if(a.dataset.a==='log') openDiagnostics(); else{P.S.ind=freshInd({}); bigSizes(P.S.ind.big); P.S.studies=[]; P.stc=null; resetView(P); P.errN=0; P.errStop=false; P.dirty=true; saveLayout(); b.hidden=true}})}
   b.hidden=!P.errN; if(P.errN) b.querySelector('span').textContent=`This window could not be drawn${P.errStop?' (stopped retrying)':''}: ${msg}`;
 }
 function openDiagnostics(){
@@ -8544,9 +8552,11 @@ async function importSettings(file,replace){
 }
 // 13.12: write a set of potik.* keys (replace: drop the other potik.* keys first); returns how many were written
 function lsPutAll(keys,replace){
+  let sz=null; try{sz=localStorage.getItem(BIGSZKEY)}catch(e){}
   if(replace){const old=[]; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k&&k.startsWith('potik.')) old.push(k)} old.forEach(k=>localStorage.removeItem(k))}
   let n=0; for(const [k,v] of Object.entries(keys)) if(k.startsWith('potik.')&&typeof v==='string'){try{localStorage.setItem(k,v); n++}catch(e){}}
-  if(typeof keys[LAYKEY]==='string'&&!keys[BIGKEY]&&localStorage.getItem(BIGKEY)) bigWrite({last:bigRead().last,w:{}});   // 20.12: a file from before this key: its layout decides the Big Trades sizes
+  if(typeof keys[LAYKEY]==='string'&&!keys[BIGKEY]&&localStorage.getItem(BIGKEY)) bigWrite({last:bigRead().last,w:{}});   // 20.12: a file from before this key: its layout decides how Big Trades look
+  if(sz&&typeof keys[BIGSZKEY]!=='string') try{localStorage.setItem(BIGSZKEY,sz)}catch(e){}   // 22.12: a file without the shared sizes leaves them as they are
   // 16.12: drawings from a file older than the new Long / Short colours: let the '.pos4' repaint run again after the reload
   for(const k in keys) if(/^potik\.drawings\.v1(\.[A-Z0-9]+)?$/.test(k)&&!keys[k+'.pos4']) try{localStorage.removeItem(k+'.pos4')}catch(e){}
   return n;
@@ -9152,20 +9162,39 @@ const panes=[]; let active=null, layout='l3';
 const LAYKEY='potik.layout.v3';
 function allDirty(){for(const P of panes) P.dirty=true}
 function saveLayout(){try{localStorage.setItem(LAYKEY,JSON.stringify(layoutObj(),(k,v)=>k[0]==='_'?undefined:v))}catch(e){lsFail(e)}}
-/* 20.12 (user: the Big Trades sizes were lost on the next visit): the Big Trades settings of each window also live under their own key,
-   {last, w:{window uid: {…, t}}}. The whole layout is written by any tab when it closes, so an older tab could put old sizes back; this key
+/* 20.12 (user: the Big Trades settings were lost on the next visit): the look of Big Trades in each window also lives under its own key,
+   {last, w:{window uid: {…, t}}}. The whole layout is written by any tab when it closes, so an older tab could put old settings back; this key
    is written only when the user changes these settings, always on top of what is stored now. On / hidden stay in the layout, the combining
-   rule in BIGAGG. */
-const BIGKEY='potik.big.v1', BIGW_MAX=60, BIG_SKIP=['on','hide','aggMs','aggTicks','aggOpp'], bigFields=()=>Object.keys(IND_BY.big.def).filter(k=>!BIG_SKIP.includes(k));
+   rule in BIGAGG, the sizes in BIGSZ. */
+const BIGKEY='potik.big.v1', BIGW_MAX=60, BIG_SIZE=['minBuy','minSell','max'], BIG_SKIP=['on','hide','aggMs','aggTicks','aggOpp',...BIG_SIZE], bigFields=()=>Object.keys(IND_BY.big.def).filter(k=>!BIG_SKIP.includes(k));
 function bigRead(){let o=null; try{o=JSON.parse(localStorage.getItem(BIGKEY)||'null')}catch(e){} const ob=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:null; return {last:ob(ob(o)&&o.last),w:ob(ob(o)&&o.w)||{}}}
 function bigWrite(o){const ids=Object.keys(o.w); if(ids.length>BIGW_MAX) for(const id of ids.sort((a,b)=>(o.w[b].t||0)-(o.w[a].t||0)).slice(BIGW_MAX)) delete o.w[id];
   try{localStorage.setItem(BIGKEY,JSON.stringify(o))}catch(e){lsFail(e)}}
 // the user changed Big Trades in these windows; last: new windows start with these settings
 function bigKeep(Ps,last=true){if(!Ps.length) return; const o=bigRead(), t=Date.now(); for(const P of Ps){const v={}; for(const k of bigFields()) v[k]=P.S.ind.big[k]; o.w[P.S.uid]={...v,t}; if(last) o.last=v} bigWrite(o)}
-// a theme / main colour was changed in every open window: the remembered colours follow, the sizes stay
+// a theme / main colour was changed in every open window: the remembered colours follow, the rest stays
 function bigRecolour(){const o=bigRead(); let n=0; for(const P of panes) for(const v of [o.w[P.S.uid],o.last]) if(v){v.buy=P.S.ind.big.buy; v.sell=P.S.ind.big.sell; n++} if(n) bigWrite(o)}
 // a window is being made (only reads): its own record first, then what its layout says, then — nothing set there — the last used settings
 function bigRecall(b,uid,ob){const o=bigRead(), v=uid&&o.w[uid]||(ob&&(ob.minBuy!=null||ob.minSell!=null||ob.min!=null)?null:o.last); if(v) for(const k of bigFields()) if(v[k]!=null) b[k]=v[k]}
+/* 22.12 (user: «зміни повинні відбутись на всіх графіках»): the sizes (from … buys, from … sells, up to …) are one for every chart. They live
+   in BIGSZ and its own key; the copies in layouts, tabs, templates and closed windows are never read, every window gets BIGSZ when it is made.
+   Written only by «Apply», «Reset to defaults» and an import, so a tab that closes cannot put old sizes back.
+   The first start of this version sets 90 / 90 (the upper limit stays as it was last used). */
+const BIGSZKEY='potik.big.size.v1'; let BIG_UI=null;
+function bigSzRead(){try{const o=JSON.parse(localStorage.getItem(BIGSZKEY)||'null'); return o&&o.minBuy>=1&&o.minSell>=1&&o.max>=0?{minBuy:+o.minBuy,minSell:+o.minSell,max:+o.max}:null}catch(e){return null}}
+function bigSzSave(){try{localStorage.setItem(BIGSZKEY,JSON.stringify(BIGSZ))}catch(e){lsFail(e)}}
+let BIGSZ=bigSzRead();
+if(!BIGSZ){let l=bigRead().last; if(!l) try{l=JSON.parse(localStorage.getItem(LAYKEY)).panes.find(c=>c.view==='chart').ind.big}catch(e){}
+  BIGSZ={minBuy:90,minSell:90,max:l&&+l.max>=90?+l.max:0}; bigSzSave()}   // a limit under 90 would hide everything
+const bigSizes=b=>Object.assign(b,BIGSZ);
+function bigToPanes(){for(const P of panes){bigSizes(P.S.ind.big); P.dirty=true}}
+function bigApply(v){
+  BIGSZ={minBuy:+v.minBuy,minSell:+v.minSell,max:+v.max}; bigSzSave(); bigToPanes(); saveLayout();
+  const {minBuy:a,minSell:b,max:m}=BIGSZ, to=m>0?L2t(` to ${m}`,` до ${m}`):'';
+  toast((a===b?L2t(`Big Trades from ${a}${to}`,`Big Trades від ${a}${to}`):L2t(`Big Trades: buys from ${a}, sells from ${b}${to}`,`Big Trades: купівля від ${a}, продаж від ${b}${to}`))+L2t(': applied to every chart',': застосовано на всіх графіках'),'info');
+}
+// Потік open in another tab or browser window: the new sizes come here at once
+window.addEventListener('storage',e=>{if(e.key!==BIGSZKEY) return; const v=bigSzRead(); if(!v) return; BIGSZ=v; bigToPanes(); if(BIG_UI&&!dlg.hidden) BIG_UI()});
 function defaultBarW(S){const k=(btSpec(S.bt)||{}).k, F=S.ind&&S.ind.fp; if(F&&F.on&&F.view==='always'&&k!=='D'&&k!=='W') return narrow?Math.min(60,F.minBar):F.minBar; return k==='D'||k==='W'?(narrow?10:14):btEvent(S.bt)||k==='s'?(narrow?3:5):(narrow?6:9)}
 
 function makePane(cfg){
@@ -9173,12 +9202,12 @@ function makePane(cfg){
   const c=JSON.parse(JSON.stringify(cfg));
   const S={bt:c.bt||'1m',view:c.view||'chart',dom:!!c.dom,tpoRow:c.tpoRow||'auto',tpo:{...TPO_DEF(),...(c.tpo||{}),...(c.tpo&&!c.tpo.v2?{ext100:false,ext200:false,v2:true}:{}),...(c.tpo&&!c.tpo.v3?{vp:false,v3:true}:{}),...(c.tpo&&!c.tpo.v4?{look:'classic',v4:true}:{})},
     tpoCuts:{splits:[...((c.tpoCuts||{}).splits||[])],merges:[...((c.tpoCuts||{}).merges||[])]},ind:freshInd(c.ind),props:{...DEF_PROPS,...(c.props||{})},studies:(c.studies||[]).filter(x=>x&&STUDY_BY[x.id]).map(x=>newStudy(x.id,x)),link:c.link||0,uid:c.uid||Math.random().toString(36).slice(2,8),float:c.float||null,min:!!c.min,legCol:c.legV2?!!c.legCol:true};   // 29.10: indicator names start hidden behind the eye
-  {const b=S.ind.big, ob=c.ind&&c.ind.big; if(ob&&ob.min!=null&&ob.minBuy==null){b.minBuy=b.minSell=ob.min} delete b.min; b.aggMs=BIGAGG.ms; b.aggTicks=BIGAGG.ticks; b.aggOpp=BIGAGG.opp}   // settings from older versions
+  {const b=S.ind.big; delete b.min; b.aggMs=BIGAGG.ms; b.aggTicks=BIGAGG.ticks; b.aggOpp=BIGAGG.opp}   // settings from older versions
   if(S.ind.fp.pal!==FP_PAL) fpSetPalette(S,FP_PAL);   // 17.11: blue / red prints, the old colours stay in ind.fp.old17
   if(!S.ind.fp.glow18){const F=S.ind.fp; if(F.pal!=='old'&&F.shade==='solid') Object.assign(F,{shade:'glow',glowStyle:'full',sep:'x'}); F.glow18=true}   // 18.11: prints glow by volume (variant 1); back: right-click → Footprint colours → Background: solid
   if(THEME_G&&!S.props.clr18) clrPane(S);   // 18.11: Graphite colours once per window; after that the window keeps what you set
   clrHeal(S);   // 19.11: old magenta defaults left by a reset / ready-made set → Graphite colours
-  bigRecall(S.ind.big,c.uid,c.ind&&c.ind.big);
+  bigRecall(S.ind.big,c.uid,c.ind&&c.ind.big); BIGSZ=bigSzRead()||BIGSZ; bigSizes(S.ind.big);
   const P={el,cv:el.querySelector('canvas'),ov:el.querySelector('canvas.ov'),live:el.querySelector('.live'),S,mode:XMODE==='off'?'pointer':(c.mode||'cross'),
     V:{barW:c.barW||defaultBarW(S),scroll:0,tickPx:3,center:null,autoY:true,fit:true,hover:null,g:null,lastN:0},
     dirty:true,drag:null,ptrs:new Map()};
