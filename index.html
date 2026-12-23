@@ -4921,18 +4921,43 @@ function pill(ctx,x,y,txt,bg,fg){
   ctx.fillStyle=fg; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,x,y+.5);
 }
 function handle(ctx,x,y){ctx.beginPath(); ctx.arc(x,y,4.5,0,6.2832); ctx.fillStyle='#131722'; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#2962ff'; ctx.stroke()}
-// volume between two times, from the 250-trade bars
+/* volume between two times, from the 250-trade bars (1-minute bars before the first of them).
+   22.12: every frame of every chart used to add up all bars of the range again (46 of 51 ms with two developing profiles on three charts).
+   A finished bar never changes, so it is added to the running sums once; only the last bar is added on top each time, and if it has not
+   changed either, the ready result is returned. The result is shared by all charts: read it, never change it.
+   D.tk / D.m1 stay the same arrays for ever and change only at the end: a new bar is pushed, or the tail is cut off (session built again,
+   replay stepped back) and other bars, new objects, take its place. So the sums are right as long as the last bar counted is still at its index. */
+const VPC=[], VPC_MAX=16;   // running sums, least recently used first; dragging an anchor makes a new one per bar
+function vpAdd(c,lv){   // c.s = [bid, ask] per tick from price c.p0
+  for(const [p,x] of lv){
+    if(p<c.p0||p>=c.p0+c.s.length/2){const has=c.hi>=c.lo, lo=has?Math.min(p,c.lo):p, hi=has?Math.max(p,c.hi):p, pad=64+((hi-lo)>>3), s=new Float64Array((hi-lo+1+2*pad)*2);
+      if(has) s.set(c.s.subarray((c.lo-c.p0)*2,(c.hi+1-c.p0)*2),(c.lo-lo+pad)*2); c.s=s; c.p0=lo-pad}
+    const i=(p-c.p0)*2; c.s[i]+=x[0]; c.s[i+1]+=x[1]; if(p<c.lo)c.lo=p; if(p>c.hi)c.hi=p}
+}
 function vpData(t0,t1,pct){
-  const a=Math.min(t0,t1), b=Math.max(t0,t1), tk=D.tk.length&&a>=D.tk[0].t0?D.tk:D.m1;
+  const a=Math.min(t0,t1), b=Math.max(t0,t1), tk=D.tk.length&&a>=D.tk[0].t0?D.tk:D.m1, last=tk.length-1;
   let lo=0,hi=tk.length; while(lo<hi){const m=(lo+hi)>>1; if(tk[m].t0<a)lo=m+1; else hi=m}
-  const map=new Map(); let pmin=Infinity,pmax=-Infinity;
-  for(let i=lo;i<tk.length&&tk[i].t0<b;i++){
-    for(const [p,x] of tk[i].lv){let y=map.get(p); if(!y){y=[0,0];map.set(p,y)} y[0]+=x[0]; y[1]+=x[1]; if(p<pmin)pmin=p; if(p>pmax)pmax=p}
+  if(lo>last||!(tk[lo].t0<b)) return null;
+  let c=null;
+  for(let k=VPC.length-1;k>=0;k--){const e=VPC[k]; if(e.tk!==tk||e.i0!==lo) continue;
+    if(e.end>last||(e.end>lo&&(tk[lo]!==e.first||tk[e.end-1]!==e.bar))){VPC.splice(k,1); continue}   // its bars were cut off or built again
+    if(e.mt<b&&(!c||e.end>c.end)) c=e}   // e.mt >= b: it has bars past this end (a fixed range, a step back in time)
+  if(!c) c={tk,i0:lo,end:lo,first:null,bar:null,mt:-Infinity,s:new Float64Array(0),p0:0,lo:Infinity,hi:-Infinity,at:-1,live:null,n:0,vol:0,sum:null,res:null};
+  if(VPC[VPC.length-1]!==c){const k=VPC.indexOf(c); if(k>=0) VPC.splice(k,1); VPC.push(c); if(VPC.length>VPC_MAX) VPC.shift()}
+  for(;c.end<last&&tk[c.end].t0<b;c.end++){const x=tk[c.end]; vpAdd(c,x.lv); if(!c.bar) c.first=x; c.bar=x; if(x.t0>c.mt) c.mt=x.t0}
+  const L=c.end===last&&tk[last].t0<b?tk[last]:null;   // the bar still open; every trade raises its n
+  if(!c.sum||c.at!==c.end||c.live!==L||(L&&(c.n!==L.n||c.vol!==L.vol))){
+    c.at=c.end; c.live=L; c.n=L?L.n:0; c.vol=L?L.vol:0; c.res=new Map();
+    let pmin=c.lo, pmax=c.hi; if(L) for(const p of L.lv.keys()){if(p<pmin)pmin=p; if(p>pmax)pmax=p}
+    if(!(pmax>=pmin)){c.sum=null; return null}
+    const vol=[], vb=[], va=[]; for(let p=pmin;p<=pmax;p++){if(p<c.lo||p>c.hi){vb.push(0); va.push(0)} else{const i=(p-c.p0)*2; vb.push(c.s[i]); va.push(c.s[i+1])}}
+    if(L) for(const [p,x] of L.lv){vb[p-pmin]+=x[0]; va[p-pmin]+=x[1]}
+    let dl=0; for(let i=0;i<vb.length;i++){vol.push(vb[i]+va[i]); dl+=va[i]-vb[i]}
+    c.sum={lo:pmin,hi:pmax,vol,vb,va,delta:dl};
   }
-  if(!map.size) return null;
-  const vol=[], vb=[], va_=[]; for(let p=pmin;p<=pmax;p++){const y=map.get(p)||Z2; vb.push(y[0]); va_.push(y[1]); vol.push(y[0]+y[1])}
-  const va=valueArea(vol,pct); let dl=0; for(let i=0;i<vol.length;i++) dl+=va_[i]-vb[i];
-  return {lo:pmin,hi:pmax,vol,vb,va:va_,poc:pmin+va.poc,vah:pmin+va.up,val:pmin+va.dn,tot:va.tot,delta:dl};
+  let r=c.res.get(pct);   // charts may use different value area percents
+  if(!r){const s=c.sum, q=valueArea(s.vol,pct); r={lo:s.lo,hi:s.hi,vol:s.vol,vb:s.vb,va:s.va,poc:s.lo+q.poc,vah:s.lo+q.up,val:s.lo+q.dn,tot:q.tot,delta:s.delta}; if(c.res.size>7) c.res.clear(); c.res.set(pct,r)}
+  return r;
 }
 // anchored VWAP along a window's bars, from the bar that holds the anchor time
 function avwapSeries(d,B,bt){
@@ -5226,22 +5251,28 @@ function dayRows(ctx,o){
 }
 // the range volume profile: the daily profile's rows over the chosen time, in the daily profile's own settings unless «Own colour» is on; no lines, no labels
 function vprofRows(ctx,g,d,st,P){
-  const tEnd=st.mode==='live'?Math.max(sim.t,d.a.t+1):Math.min(d.b.t,Math.max(sim.t,d.a.t+1)), I=P.S.ind.prof||IND_BY.prof.def;
+  const [x0,x1,tEnd]=vpSpan(d,g);
+  if((st.mode==='live'?x1:Math.max(x1,g.xAt(d.b.t)))<-12||x0>g.plotW+12) return;   // 22.12: out of view here (with its handles) → not counted; d._hi / _lo stay, another chart may show it
+  const I=P.S.ind.prof||IND_BY.prof.def;
   const Q={color:st.own?st.color:I.color,poc:I.poc,vaOp:st.own?st.vaOp:I.vaOp,outOp:st.own?st.outOp:I.outOp,vaPct:(st.own?+st.vaPct:+I.vaPct)||70};
   const v=vpData(d.a.t,tEnd,Q.vaPct); if(!v){d._hi=d._lo=null; return}
   d._hi=v.hi; d._lo=v.lo;
-  const [x0,,x1]=vpBox(d,g), tp=g.tp, W=(x1-x0)*st.widthPct/100; if(x1<0||x0>g.plotW||W<1) return;
+  const tp=g.tp, W=(x1-x0)*st.widthPct/100; if(x1<0||x0>g.plotW||W<1) return;
   const rp=[1,2,3,4,6,8,12,16,24,40,80,160,320].find(r=>r*tp>=2.2)||640, rows=[]; let mx=1;
   for(let k=Math.floor(v.lo/rp)*rp;k<=v.hi;k+=rp){let b=0,av=0; for(let p=Math.max(k,v.lo);p<k+rp&&p<=v.hi;p++){b+=v.vb[p-v.lo]; av+=v.va[p-v.lo]} rows.push([k,b,av]); if(b+av>mx)mx=b+av}
   CLRRAW--; try{dayRows(ctx,{x:x0,W,rows,mx,rp,tp,yOf:g.yOf,pH:g.pH,Q,mode:st.vmode,cS:CLR.sell||'#da3431',cB:CLR.buy||'#1e90fc',bg:g.bg})}finally{CLRRAW++}   // the theme's colours, exactly as the daily profile gets them
 }
 function lockIcon(ctx,x,y){ctx.fillStyle='#000'; ctx.fillRect(x-7,y-7,14,14); ctx.strokeStyle='#efe9f5'; ctx.lineWidth=1.3; ctx.strokeRect(x-4.5,y-1,9,6.5); ctx.beginPath(); ctx.arc(x,y-1,3,Math.PI,0); ctx.stroke()}
+// its left and right edge on a chart and the time it runs to; known before its rows are counted
+function vpSpan(d,g){
+  const st=d.st, tEnd=st.mode==='live'?Math.max(sim.t,d.a.t+1):Math.min(d.b.t,Math.max(sim.t,d.a.t+1));
+  const xa=g.xAt(d.a.t), xb=st.mode==='live'?Math.max(g.xAt(tEnd),xa+40):Math.min(g.xAt(tEnd),g.xAt(sim.t));
+  return [Math.min(xa,xb),Math.max(xa,xb),tEnd];
+}
 // 12.12: the box of a range volume profile on a chart, as drawn: [x0, top, x1, bottom] (null before it has data)
 function vpBox(d,g){
   if(d._hi==null||d._lo==null) return null;
-  const st=d.st, tEnd=st.mode==='live'?Math.max(sim.t,d.a.t+1):Math.min(d.b.t,Math.max(sim.t,d.a.t+1));
-  const xa=g.xAt(d.a.t), xb=st.mode==='live'?Math.max(g.xAt(tEnd),xa+40):Math.min(g.xAt(tEnd),g.xAt(sim.t));
-  return [Math.min(xa,xb),g.yOf(d._hi)-g.tp/2,Math.max(xa,xb),g.yOf(d._lo)+g.tp/2];
+  const [x0,x1]=vpSpan(d,g); return [x0,g.yOf(d._hi)-g.tp/2,x1,g.yOf(d._lo)+g.tp/2];
 }
 function segDist(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy; let t=l?((px-x1)*dx+(py-y1)*dy)/l:0; t=clamp(t,0,1); return Math.hypot(px-(x1+t*dx),py-(y1+t*dy))}
 const nearEdge=(p,b,E)=>p.x>=b[0]-E&&p.x<=b[2]+E&&p.y>=b[1]-E&&p.y<=b[3]+E&&(Math.abs(p.x-b[0])<=E||Math.abs(p.x-b[2])<=E||Math.abs(p.y-b[1])<=E||Math.abs(p.y-b[3])<=E);
