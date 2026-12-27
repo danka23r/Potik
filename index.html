@@ -1893,7 +1893,9 @@ function setupsText(ev){
   return {title:`СЕТАП ${L?'ЛОНГ':'ШОРТ'} ${sym}`,icon:L?'🟢':'🔴',
     body:`Зона ${zn}${ev.near?' (біля VWAP)':''} · вхід ${setupsPx(ev.entry)} · стоп ${setupsPx(ev.stop)} (−${(Math.abs(ev.entry-ev.stop)*tk).toFixed(2)}) · тейк ${setupsPx(ev.target)} (+${(Math.abs(ev.target-ev.entry)*tk).toFixed(2)}) · поглинання ${Math.round(ev.meas)} контр. при звичайних ${isNaN(ev.med)?'—':ev.med} · свічка ${setupsTime((ev.minute)*60000)}–${setupsTime((ev.minute+1)*60000)}${ev.zone==='VWAP'?' · VWAP-сетапи не були в бектесті №2':''}`};
 }
-function setupsTg(text){const c=setupsCfg(); if(!c.tg||!c.token||!c.chat) return Promise.resolve(false);
+// 23.12.2026: Telegram вимкнено, бот зайнятий під Claude (ні відправки, ні getUpdates); повернути: return false
+function setupsTgOff(){return true}
+function setupsTg(text){if(setupsTgOff()) return Promise.resolve(false); const c=setupsCfg(); if(!c.tg||!c.token||!c.chat) return Promise.resolve(false);
   return fetch(`https://api.telegram.org/bot${encodeURIComponent(c.token)}/sendMessage`,{method:'POST',mode:'no-cors',body:new URLSearchParams({chat_id:c.chat,text})}).then(()=>true).catch(()=>false)}
 function setupsBeep(setup){if(!setupsCfg().sound) return; try{AUD=AUD||new (window.AudioContext||window.webkitAudioContext)(); const seq=setup?[880,1100,1320]:[660]; seq.forEach((f,i)=>{const o=AUD.createOscillator(), g=AUD.createGain(), t=AUD.currentTime+i*.16; o.frequency.value=f; g.gain.setValueAtTime(.08,t); g.gain.exponentialRampToValueAtTime(.0001,t+.14); o.connect(g); g.connect(AUD.destination); o.start(t); o.stop(t+.16)})}catch(e){}}
 function setupsFire(ev){
@@ -1921,6 +1923,7 @@ function openSetups(){
     chk('Попередження «ціна в зоні»','zones'); chk('Звук','sound'); chk('Сповіщення Windows','win',()=>{if(c.win) askNotify()});
     body.appendChild(el_('h4','acsub','Telegram'));
     body.appendChild(el_('p','idesc','1) У Telegram відкрий @BotFather → /newbot, придумай назву, і він дасть токен. 2) Напиши своєму боту будь-що (наприклад «привіт»). 3) Встав токен сюди і натисни «Знайти chat id». Токен зберігається лише в цьому браузері; нікому його не показуй.'));
+    if(setupsTgOff()) body.appendChild(el_('p','acnote','Відправку в Telegram вимкнено: бот зайнятий під Claude.'));
     const f2=el_('div','fields'); body.appendChild(f2);
     const row2=(l,ctl)=>{const r=el_('label','frow'); r.append(el_('span',null,l),ctl); f2.appendChild(r); return ctl};
     const tg=el_('input'); tg.type='checkbox'; tg.checked=!!c.tg; tg.addEventListener('change',()=>{c.tg=tg.checked; setupsSave()}); row2('Надсилати в Telegram',tg);
@@ -1928,7 +1931,7 @@ function openSetups(){
     const chat=el_('input'); chat.type='text'; chat.placeholder='напр. 512345678'; chat.value=c.chat; chat.addEventListener('change',()=>{c.chat=chat.value.trim(); setupsSave()}); row2('Chat id',chat);
     const act=el_('div','dact'), msg=el_('p','acnote');
     const b=(t,fn)=>{const x=el_('button','btn2',t); x.type='button'; x.addEventListener('click',fn); act.appendChild(x); return x};
-    b('Знайти chat id',()=>{c.token=tok.value.trim(); setupsSave(); if(!c.token){msg.textContent='Спершу встав токен.'; return} msg.textContent='Шукаю…';
+    b('Знайти chat id',()=>{if(setupsTgOff()){msg.textContent='Telegram вимкнено: бот зайнятий під Claude.'; return} c.token=tok.value.trim(); setupsSave(); if(!c.token){msg.textContent='Спершу встав токен.'; return} msg.textContent='Шукаю…';
       fetch(`https://api.telegram.org/bot${encodeURIComponent(c.token)}/getUpdates`).then(r=>r.json()).then(j=>{
         if(!j.ok){msg.textContent='Telegram не прийняв токен: '+(j.description||'помилка'); return}
         const u=(j.result||[]).map(x=>x.message||x.edited_message).filter(Boolean).pop();
@@ -1938,15 +1941,15 @@ function openSetups(){
     b('Тест',()=>{const ev={kind:'setup',minute:Math.floor(Date.now()/60000)-1,side:1,zone:'HVN',zoneLo:Math.round(D.last/20)*20-20,zoneHi:Math.round(D.last/20)*20-1,near:false,entry:Math.round(D.last)+1,stop:Math.round(D.last)-49,target:Math.round(D.last)+101,meas:30,med:10};
       const m=setupsText(ev); toast(`🧪 ТЕСТ · ${m.title} · ${m.body}`,'alert'); setupsBeep(true); askNotify();
       try{if(c.win&&Notification.permission==='granted') new Notification(`🧪 ТЕСТ · ${m.title}`,{body:m.body})}catch(e){}
-      setupsTg(`🧪 ТЕСТ, не сигнал\n${m.title}\n${m.body}`).then(ok=>{msg.textContent=c.tg&&c.token&&c.chat?(ok?'Тест надіслано: перевір Telegram.':'Не вдалося надіслати в Telegram (перевір інтернет).'):'Тест показано тут. Для Telegram заповни токен і chat id.'})});
+      setupsTg(`🧪 ТЕСТ, не сигнал\n${m.title}\n${m.body}`).then(ok=>{msg.textContent=setupsTgOff()?'Тест показано тут. Telegram вимкнено.':c.tg&&c.token&&c.chat?(ok?'Тест надіслано: перевір Telegram.':'Не вдалося надіслати в Telegram (перевір інтернет).'):'Тест показано тут. Для Telegram заповни токен і chat id.'})});
     b('Приклади',()=>{askNotify(); const L0=Math.round(D.last||0), z0=Math.floor(L0/20)*20, m0=Math.floor(Date.now()/60000)-1;
       const evs=[{kind:'zone',ms:Date.now(),side:1,zone:'HVN',zoneLo:z0-20,zoneHi:z0-1,price:z0-12},
         {kind:'setup',minute:m0,side:1,zone:'HVN',zoneLo:z0-20,zoneHi:z0-1,near:false,entry:z0-3,stop:z0-53,target:z0+97,meas:32,med:5},
         {kind:'setup',minute:m0,side:-1,zone:'LVN',zoneLo:z0+40,zoneHi:z0+59,near:true,entry:z0+43,stop:z0+93,target:z0-57,meas:27,med:6}];
-      let i=0; const next=()=>{if(i>=evs.length){msg.textContent=c.tg&&c.token&&c.chat?'Надіслано 3 приклади: перевір Telegram.':'Приклади показано тут. Для Telegram заповни токен і chat id.'; return}
+      let i=0; const next=()=>{if(i>=evs.length){msg.textContent=setupsTgOff()?'Приклади показано тут. Telegram вимкнено.':c.tg&&c.token&&c.chat?'Надіслано 3 приклади: перевір Telegram.':'Приклади показано тут. Для Telegram заповни токен і chat id.'; return}
         const m=setupsText(evs[i++]); toast(`${m.icon} ПРИКЛАД · ${m.title} · ${m.body}`,'alert'); setupsBeep(i>1);
         setupsTg(`🧪 ПРИКЛАД, не сигнал\n${m.icon} ${m.title}\n${m.body}`).then(()=>setTimeout(next,1200))};
-      msg.textContent='Надсилаю…'; next()});
+      msg.textContent=setupsTgOff()?'Показую…':'Надсилаю…'; next()});
     body.append(act,msg);
     body.appendChild(el_('h4','acsub','Останні сповіщення'));
     const lg=el_('div'); lg.id='setupsLog'; body.appendChild(lg); setupsDrawLog(lg);
